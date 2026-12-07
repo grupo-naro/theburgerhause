@@ -4,6 +4,9 @@ import { ChatIcon, ClockIcon, PhoneIcon, PinIcon } from "./icons";
 
 const digits = (s: string) => s.replace(/\D/g, "");
 
+/** Credit link in the footer; empty = plain text. */
+const DEVELOPER_URL = "https://www.gruponaro.com.ar/";
+
 function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
     <li className="flex items-start gap-3">
@@ -67,7 +70,20 @@ export async function StoreFooter() {
           </ul>
         )}
         <p className="mt-8 border-t border-white/15 pt-5 text-sm text-white/80">
-          © {info.storeName}. Pedí online y retirá o recibilo en tu casa.
+          Pedí online y retirá o recibilo en tu casa.
+        </p>
+        <p className="mt-2 text-xs text-white/70">
+          © {info.storeName} ·{" "}
+          <span data-testid="developed-by">
+            Desarrollado por{" "}
+            {DEVELOPER_URL ? (
+              <a className={link} href={DEVELOPER_URL} target="_blank" rel="noopener noreferrer">
+                Grupo Naro
+              </a>
+            ) : (
+              "Grupo Naro"
+            )}
+          </span>
         </p>
       </div>
     </footer>

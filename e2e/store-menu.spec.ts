@@ -304,3 +304,13 @@ test("renaming a product in the admin shows up on the public page (cache invalid
   });
   await reloadUntil(page, () => expect(card(page, original)).toHaveCount(1, { timeout: 1000 }));
 });
+
+test("the footer credits the developer", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.locator("footer");
+  await expect(footer.getByTestId("developed-by")).toHaveText("Desarrollado por Grupo Naro");
+  await expect(footer.getByText(/^© .+ · Desarrollado por Grupo Naro$/)).toBeVisible();
+  const credit = footer.getByRole("link", { name: "Grupo Naro" });
+  await expect(credit).toHaveAttribute("href", "https://www.gruponaro.com.ar/");
+  await expect(credit).toHaveAttribute("target", "_blank");
+});
