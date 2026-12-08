@@ -24,7 +24,7 @@ Orden sugerido de la puesta en marcha: **checklist de salida** (secciones 1 a 7)
 ## Qué está verificado y qué no
 
 - Los nombres de pantallas, rutas y botones de estas guías se contrastaron con el código y con los tests de recorrido del sistema (`e2e/`).
-- **Sin verificar todavía** (puntos explícitos del checklist): la impresora definitiva en las 4 PCs de Mostrador (marca, ancho, página de códigos, corte, tiempo), el
+- **Sin verificar todavía** (puntos explícitos del checklist): la impresora definitiva en las 9 PCs (marca, ancho, página de códigos, corte, tiempo), el
   instalador con permisos de Administrador en Windows real, la VPS real (certbot, systemd, firewall), la copia remota de backups.
 - Cómo se duplican los pedidos web durante la operación en paralelo depende de cómo llegan hoy en pxw: se define con el responsable antes de empezar.
 - **Pausar pedidos** frena solo los pedidos web: las ventas de mostrador (pantalla **Venta**) siguen funcionando (verificado en el código: la venta de mostrador no consulta ese interruptor).

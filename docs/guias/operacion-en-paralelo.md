@@ -7,7 +7,7 @@ El sistema nuevo se carga en paralelo y se compara.
 ## Condiciones para empezar
 
 - UAT hecha y con los escenarios críticos en OK (`docs/guias/uat-prueba-de-aceptacion.md`, cierre).
-- `docs/guias/checklist-de-salida.md` completo (impresoras reales probadas en las 4 PCs de Mostrador, backups verificados, monitoreo).
+- `docs/guias/checklist-de-salida.md` completo (impresoras reales probadas en las 9 PCs, backups verificados, monitoreo).
 - Personal capacitado con las guías de una página y la tarjeta "Primer día".
 - Plan de contingencia entregado y block en cada puesto.
 - Alguien de soporte presente en el local durante toda la jornada (idealmente en el horario pico).
@@ -18,7 +18,7 @@ El sistema nuevo se carga en paralelo y se compara.
 | --- | --- |
 | Cajera (venta de mostrador) | Cobra y registra en **pxw como siempre**; **después** carga la misma venta en **Venta** del sistema nuevo (mismos productos, pago y llamador). |
 | Pedidos web nuevos | Los clientes siguen usando la tienda actual (pxw). Los pedidos que entran por pxw se **cargan a mano** en el sistema nuevo: el personal los registra como venta de mostrador (retiro) o el soporte hace pedidos de prueba espejo desde la tienda nueva para cubrir el flujo web. **No** se abre la tienda nueva al público todavía (dejar **Pausar pedidos** hasta el cierre de la prueba, salvo pedidos de prueba controlados). |
-| Encargada | Despacha y rinde con **pxw como fuente de verdad**; en el sistema nuevo despacha y rinde igual los pedidos de delivery espejo (los carga y aprueba la cajera en el Mostrador). |
+| Encargada | Despacha y rinde con **pxw como fuente de verdad**; en el sistema nuevo carga los pedidos de delivery espejo y los despacha y rinde igual. |
 | Impresoras | Sale el papel de **pxw para la cocina y el cliente** (lo que ya se usa). Los papeles del sistema nuevo se comparan y se tiran/descartan (o se guardan 5 como muestra). |
 | Soporte | Anota cada diferencia en la planilla de abajo y mide tiempos. |
 

@@ -2,20 +2,19 @@
 
 ## Al llegar
 
-1. Prendé la PC y, en Mostrador, la **impresora** (papel puesto, tapa cerrada). La PC de Delivery no tiene impresora.
+1. Prendé la PC y la **impresora** (papel puesto, tapa cerrada).
 2. Abrí el navegador en la dirección del sistema. **Ingresar** con tu usuario y contraseña.
 3. Elegí **tu estación** (Mostrador 1..4 o Delivery 1..5). Es la de tu PC.
-4. Arriba a la derecha tiene que decir **"En vivo"**. En **Mostrador** también **"Impresora lista"** (verde) y tocás **Activar sonido**. En **Delivery** no hay indicador de impresora ni sonido.
-5. En Mostrador, si dice **"Sin agente"** más de 6 minutos: avisá a soporte (teléfono abajo).
+4. Arriba a la derecha tiene que decir **"Impresora lista"** (verde) y **"En vivo"**. Tocá **Activar sonido**.
+5. Si dice **"Sin agente"** más de 6 minutos: avisá a soporte (teléfono abajo).
 
 ## Lo que más vas a usar
 
 | Soy... | Hago esto |
 | --- | --- |
 | **Cajera, venta en mostrador** | **Venta** → tocar productos → pago → **llamador** → **Cobrar e imprimir** |
-| **Cajera, pedido web de retiro** | **Mostrador** → **Pendientes de aprobación** → **Aprobar** (o **Aprobar y pagado** tildando que verificaste la transferencia) → **Listo** → **Llamar / Para retirar** → **Entregado** |
-| **Cajera, pedido web de delivery** | **Mostrador** → **Pendientes de aprobación** → **Aprobar** (o **Aprobar y pagado**): salen **tres papeles** en tu impresora (cocina, cliente, delivery); abrochalos a la bolsa. Después no tocás más: **Listo** lo marca la encargada |
-| **Encargada, pedido de delivery** | **Gestión Delivery** → **En preparación** (ya aprobado por la cajera) → **Listo** → tildar pedidos → **Asignar a <cadete>** → **Entregado** |
+| **Cajera, pedido web de retiro** | **Retiro en local** → **Aprobar** (o **Aprobar y pagado** tildando que verificaste la transferencia) → **Listo** → **Llamar / Para retirar** → **Entregado** |
+| **Encargada, pedido web de delivery** | **Gestión Delivery** → **Por aprobar** → **Aprobar** → **Listo** → tildar pedidos → **Asignar a <cadete>** → **Entregado** |
 | **Encargada, cadete vuelve** | Contar la plata y tocar **Entregado** en cada pedido: el efectivo queda rendido solo (la pantalla **Rendición** queda para el historial y casos raros) |
 
 ## Primer día del stock (encargado)
@@ -27,10 +26,10 @@
 ## Reglas de oro
 
 - **Transferencia: primero mirá que la plata llegó**, después tildá y aprobá. Si no llegó: **Rechazar → Pago no acreditado**.
-- **Cada pedido imprime primero el ticket de cocina** (se lo llevás a la cocina) y después el ticket del cliente. Quien marca **Listo** y **Entregado** es la cajera (mostrador y retiro) o la encargada (delivery); el televisor del mostrador muestra los números. Papel: **todo sale en la impresora de la cajera**: un delivery con **tres** papeles (cocina + cliente + delivery, abrochados a la bolsa);
-  retiro y mostrador con **dos** (cocina + cliente). La PC de Delivery **no imprime**.
-- **Cuadro rojo "impresión falló"** (en Mostrador) → revisá papel y cable → **Reimprimir**. Si falta un papel de un delivery, la encargada se lo pide a la cajera. No reimprimas "por las dudas": sale otro papel.
-- **Los pedidos web de delivery y de retiro entran a aprobar en Mostrador (la cajera).** Cuando los aprueba, el delivery pasa a **En preparación** de Delivery (la encargada) y el retiro sigue en Mostrador. Es normal no ver en una pantalla lo que es de la otra.
+- **Cada pedido imprime primero el ticket de cocina** (se lo llevás a la cocina) y después el ticket del cliente. Quien marca **Listo** y **Entregado** es la cajera (o la encargada en delivery); el televisor del mostrador muestra los números. Papel: Delivery sale con **tres** papeles (cocina + cliente + delivery);
+  Mostrador con **dos** (cocina + cliente).
+- **Cuadro rojo "impresión falló"** → revisá papel y cable → **Reimprimir**. No reimprimas "por las dudas": sale otro papel.
+- **Los pedidos web de delivery solo aparecen en Delivery; los de retiro, en Mostrador.** Es normal no ver el del otro sector.
 - **Cerrá sesión** al irte (**Cerrar sesión**, arriba a la derecha).
 
 ## Durante el período de prueba (operación en paralelo)

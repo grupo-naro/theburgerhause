@@ -1,6 +1,6 @@
 # Guía de una página: Encargado
 
-El **encargado** lleva el stock del local. Entra con su usuario y ve las pantallas de trabajo (Venta, Mostrador, Gestión Delivery, Pantalla), el menú, los modificadores, los cadetes y la sección **Stock** de Administración. **No** ve Usuarios, Estaciones ni Ajustes (son del administrador). Se usa bien desde el **celular**.
+El **encargado** lleva el stock del local. Entra con su usuario y ve las pantallas de trabajo (Venta, Mostrador, Retiro en local, Gestión Delivery, Pantalla), el menú, los modificadores, los cadetes y la sección **Stock** de Administración. **No** ve Usuarios, Estaciones ni Ajustes (son del administrador). Se usa bien desde el **celular**.
 
 El stock reemplaza el papel donde anotabas lo gastado ("19/10: 50 kg de queso cheddar") y la foto al dueño.
 

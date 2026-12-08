@@ -27,7 +27,7 @@ verificada), **total**, y para mostrador el **n.º de llamador**.
 
 | Situación | Qué hace el local | Cuándo vuelve a lo normal |
 | --- | --- | --- |
-| **Falla una impresora** (papel, cable, tapa) | Resolver lo básico; **Reimprimir** en el cuadro rojo. Mientras tanto el pedido sigue en la pantalla (y en el **televisor**, que no depende de la impresora) o se escribe a mano; **el ticket de cocina también sale por esa impresora**, así que dictalo o reimprimilo apenas se arregle. Si no se recupera: reimprimir desde otra estación de **Mostrador** (entrar a esa PC, **Recientes → Reimprimir**; sale en la estación en la que estás). Las PCs de Delivery no imprimen. | Sale un solo papel por reimpresión (el que elegiste). |
+| **Falla una impresora** (papel, cable, tapa) | Resolver lo básico; **Reimprimir** en el cuadro rojo. Mientras tanto el pedido sigue en la pantalla (y en el **televisor**, que no depende de la impresora) o se escribe a mano; **el ticket de cocina también sale por esa impresora**, así que dictalo o reimprimilo apenas se arregle. Si no se recupera: reimprimir desde otra estación (entrar a esa PC, **Recientes → Reimprimir**; sale en la estación en la que estás). | Sale un solo papel por reimpresión (el que elegiste). |
 | **Agente caído** (**Sin agente** pero hay internet) | Esperar hasta **6 minutos**: se recupera solo. Seguir trabajando en la pantalla (los pedidos se aprueban igual; sus tickets quedan pendientes y salen al volver). Si pasan 10 minutos: llamar a soporte; mientras, anotar a mano lo que no salió. | Los tickets pendientes salen **una sola vez, en orden**, quizá todos juntos. Cortar el papel y **no** reimprimir esos. |
 | **Se cae internet del local** | Pasar a **pedidos a mano** en el block (con cobro como siempre). Los pedidos web ya aprobados siguen su camino al volver; los que no se aprobaron esperan. Avisar al proveedor de internet. Si es posible, usar los datos del celular para entrar al sistema. | Las pantallas y los agentes reconectan **solos**. Verificar **En vivo** e **Impresora lista**. |
 | **Se cae el sistema (servidor)** | **Pedidos a mano**. Los clientes no pueden pedir por la web: avisar por WhatsApp/redes (los pedidos web que ya habían entrado siguen en el sistema). Llamar a soporte. | Cuando entre, no reimprimir lo ya entregado. |
@@ -35,7 +35,7 @@ verificada), **total**, y para mostrador el **n.º de llamador**.
 
 ### Al volver el sistema
 
-1. Verificar **En vivo** (y, en Mostrador, **Impresora lista**).
+1. Verificar **En vivo** e **Impresora lista**.
 2. **No reimprimir** pedidos ya entregados.
 3. Cargar los pedidos de la libreta **solo si hacen falta** para los totales o la rendición de los cadetes. Marcar en la libreta cada pedido cargado
    para no duplicar. (Una venta de mostrador cargada tarde imprimirá un ticket: es esperable, descartarlo.)

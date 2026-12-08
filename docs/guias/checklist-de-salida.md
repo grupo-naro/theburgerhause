@@ -45,13 +45,13 @@ Datos a completar: dominio `__________`, IP de la VPS `__________`, responsable 
 - [ ] **Estaciones**: las 9 (Mostrador 1 a 4, Delivery 1 a 5), tipo correcto en cada una.
 - [ ] **Usuarios**: una cuenta por persona (cajeras, encargada); contraseñas iniciales largas; cada una la cambia en su primer ingreso (el admin puede resetearla).
 - [ ] **Cadetes** cargados.
-- [ ] **Tokens** de las 4 estaciones de Mostrador generados y guardados (planilla de A sección 12; **no** por chat). Las de Delivery no llevan token.
+- [ ] **Tokens** de las 9 estaciones generados y guardados (planilla de A sección 12; **no** por chat).
 
-## 7. Agentes de impresión en las 4 PCs de Mostrador (A, completo)
+## 7. Agentes de impresión en las 9 PCs (A, completo)
 
 - [ ] **(SIN VERIFICAR: Windows real con permisos de Administrador)** Prueba previa en UNA PC con tarea de prueba (A sección 14).
 - [ ] **(SIN VERIFICAR: impresora real)** Marca, modelo, ancho de papel y página de códigos confirmados (A sección 15).
-- [ ] Agente **versión 0.2.0** (o posterior) instalado **en las 4 PCs de Mostrador**. Las PCs de Delivery no necesitan agente (si alguna lo tenía, desinstalarlo: A sección 9). Una PC con agente viejo falla el ticket del cliente (logo) → `update.ps1`.
+- [ ] Agente **versión 0.2.0** (o posterior) instalado **en las 9 PCs**. Una PC con agente viejo falla el ticket del cliente (logo) → `update.ps1`.
 
 | Estación | Instalado y versión | `test-print` OK (logo + GRACIAS) | Reinicio en frío OK | Agente caído se recupera (≤6 min) | Impresora lista en pantalla |
 | --- | --- | --- | --- | --- | --- |
@@ -59,9 +59,14 @@ Datos a completar: dominio `__________`, IP de la VPS `__________`, responsable 
 | Mostrador 2 | | [ ] | [ ] | [ ] | [ ] |
 | Mostrador 3 | | [ ] | [ ] | [ ] | [ ] |
 | Mostrador 4 | | [ ] | [ ] | [ ] | [ ] |
+| Delivery 1 | | [ ] | [ ] | [ ] | [ ] |
+| Delivery 2 | | [ ] | [ ] | [ ] | [ ] |
+| Delivery 3 | | [ ] | [ ] | [ ] | [ ] |
+| Delivery 4 | | [ ] | [ ] | [ ] | [ ] |
+| Delivery 5 | | [ ] | [ ] | [ ] | [ ] |
 
 - [ ] **(SIN VERIFICAR: impresora real)** Tiempo de impresión aceptable en la PC más lenta (≤ ~6 s por ticket).
-- [ ] Papeles probados con **pedidos reales**: Mostrador imprime 2 papeles en venta de mostrador y retiro (ticket de cocina + cliente con logo) y **3 en pedidos de delivery** (cocina + cliente con logo + delivery); las PCs de Delivery **no imprimen** nada.
+- [ ] Papeles probados con **pedidos reales**: Mostrador imprime 2 papeles (ticket de cocina + cliente con logo); Delivery imprime 3 en pedidos de delivery (cocina + cliente con logo + delivery) y 2 en retiros.
 - [ ] Antivirus y políticas de las PCs no bloquean el instalador ni la tarea programada.
 
 ## 8. Backups (R sección 4)
@@ -88,7 +93,7 @@ Datos a completar: dominio `__________`, IP de la VPS `__________`, responsable 
 - [ ] Cajeras y encargada capacitadas con su guía de una página (`guia-cajera-mostrador.md`, `guia-encargada-delivery.md`, `guia-cocina.md`); administrador con `guia-administrador.md`.
 - [ ] Tarjeta **Primer día** impresa y pegada en cada PC, con teléfonos completados.
 - [ ] **Block de contingencia** en cada puesto; plan de contingencia entregado; simulacro hecho (UAT F5).
-- [ ] Rol de cada persona confirmado: ¿cajera en estación Mostrador (aprueba e imprime retiro y delivery)? ¿encargada en Delivery (despacho, sin impresora)?
+- [ ] Rol de cada persona confirmado: ¿cajera en estación Mostrador? ¿encargada en Delivery?
 - [ ] **Televisor del mostrador** (PC o Smart TV con navegador): usuario con rol **Cocina** creado (Admin → Usuarios), `/pantalla` abierta a pantalla completa (modo kiosco, runbook 10.1), **sonido** probado (suena al pasar un pedido a Listo), un pedido de prueba aparece solo en **En preparación** y pasa a **¡Listo!** cuando la cajera aprieta **Listo**; el de delivery no aparece; guía `guia-cocina.md` leída por la cocina. **(SIN VERIFICAR: dispositivo real: tamaño, sonido y pantalla completa del navegador.)**
 
 ## 12. UAT y operación en paralelo

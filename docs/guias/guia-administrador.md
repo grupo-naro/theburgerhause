@@ -39,7 +39,7 @@ Una imagen publicitaria (ej. "EDICIÓN ESPECIAL HALLOWEEN") que se abre como ven
 ![Estaciones](img/admin-estaciones.png)
 
 - Una estación por PC: **Mostrador 1 a 4** y **Delivery 1 a 5**. **Nueva estación**: **Nombre**, **Tipo** (Mostrador / Delivery), **Crear estación**.
-  El tipo decide qué pantalla de trabajo se usa: no lo cambies a la ligera. **Solo las estaciones de Mostrador imprimen** (aprobás y reimprimís desde una PC de Mostrador, incluso los delivery); una estación de Delivery no imprime y rechaza cualquier impresión ("Esta PC de Delivery no imprime: hacelo desde una PC de Mostrador."). Las estaciones no se eliminan; se pueden **Renombrar**.
+  El tipo decide qué pedidos ve y dónde se imprime: no lo cambies a la ligera. Las estaciones no se eliminan; se pueden **Renombrar**.
 - **Generar token** (o **Rotar token**): el token se muestra **una sola vez** ("Guardalo ahora"). Copialo y cargalo en el instalador de la PC
   (`docs/ops/print-agent-install.md`). Rotar corta al instante el agente anterior. **No lo mandes por chat.**
 - Cada estación muestra si el agente está conectado o **Nunca conectada**.
@@ -91,9 +91,9 @@ El **motivo es interno**: lo ve solo el personal, nunca el cliente.
 
 ## Modificar un pedido
 
-Cuando un cliente pide un cambio por WhatsApp, el personal modifica **el mismo pedido** (un solo número, un solo envío). Vos podés hacerlo en cualquier sector, en las pantallas de trabajo (**Mostrador** y **Gestión Delivery**), donde tenés los mismos botones que la cajera y la encargada. **Vista general** y **Tablero general** son para supervisar y no tienen esos botones. Las reglas:
+Cuando un cliente pide un cambio por WhatsApp, el personal modifica **el mismo pedido** (un solo número, un solo envío). Vos podés hacerlo en cualquier sector, en las pantallas de trabajo (**Retiro en local**, **Gestión Delivery** y **Mostrador**), donde tenés los mismos botones que la cajera y la encargada. **Vista general** y **Tablero general** son para supervisar y no tienen esos botones. Las reglas:
 
-- **Antes de aprobar** (lista **Pendientes de aprobación** en **Mostrador**, que incluye retiro y delivery): **Editar pedido** permite quitar y agregar productos libremente. Se recalcula el total; el **envío no cambia**. No puede quedar sin productos.
+- **Antes de aprobar** (lista de pendientes en **Retiro en local**, pestaña **Por aprobar** en **Gestión Delivery**): **Editar pedido** permite quitar y agregar productos libremente. Se recalcula el total; el **envío no cambia**. No puede quedar sin productos.
 - **En preparación**: solo **Agregar productos** (no se saca ni se cambia lo que la cocina ya tiene). Cada agregado es un **Adicional 1, 2…** del mismo pedido.
   - **Efectivo** y **ventas de mostrador**: el adicional va directo a la cocina y se cobra al entregar (mostrador: en el momento).
   - **Transferencia**: queda **sin pagar** hasta que quien atiende verifica la acreditación y toca **Confirmar adicional**. Mientras tanto no suma al total, no descuenta stock ni cuenta para la demora automática, y la cocina no lo ve.
@@ -101,7 +101,7 @@ Cuando un cliente pide un cambio por WhatsApp, el personal modifica **el mismo p
 - Si el pedido pasa a **Listo** con un adicional sin pagar, se cancela solo (con aviso). Desde **Listo** en adelante y en pedidos cancelados no se puede agregar nada.
 - Si se cancela el pedido, el stock de lo agregado vuelve junto con el del resto, y los adicionales sin pagar se cancelan.
 - Queda registrado quién modificó o agregó qué y cuándo (historial del pedido). Nada se borra.
-- Pueden hacerlo la cajera (retiro, delivery y mostrador: editar antes de aprobar, agregar y cancelar), el encargado y vos. La encargada de delivery solo maneja la logística (tanda, **Listo**, cancelar, despacho): no edita ni agrega productos. Si vos aprobás o imprimís un delivery, hacelo desde una PC de Mostrador. El usuario del televisor (**Cocina**) no puede.
+- Pueden hacerlo la cajera (retiro y mostrador), la encargada de delivery (delivery), el encargado y vos. El usuario del televisor (**Cocina**) no puede.
 
 Detalle de uso: [cajera](guia-cajera-mostrador.md) y [encargada de delivery](guia-encargada-delivery.md).
 
@@ -110,7 +110,7 @@ Detalle de uso: [cajera](guia-cajera-mostrador.md) y [encargada de delivery](gui
 - **Abrir / cerrar el local para pedidos web**: Ajustes → **Pausar pedidos** / **Reanudar pedidos**.
 - **Bebida sin stock**: se pausa sola al llegar a cero y vuelve al reponer (Stock → **Reponer stock**).
 - **Producto agotado**: Menú → **Desactivar** en la fila del producto (deja de verse en la tienda; **Activar** lo vuelve).
-- **Impresión**: en **Estaciones** ves si cada agente de **Mostrador** está conectado (las de Delivery no tienen agente); si una PC no imprime, `docs/ops/runbook.md` sección 5.3.
+- **Impresión**: en **Estaciones** ves si cada agente está conectado; si una PC no imprime, `docs/ops/runbook.md` sección 5.3.
 - **Supervisar**: **Vista general** y **Tablero general** muestran todos los sectores a la vez.
 
 ## Cosas que NO se hacen desde el sistema (pedir al soporte técnico)
