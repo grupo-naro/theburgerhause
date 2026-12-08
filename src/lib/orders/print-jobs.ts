@@ -58,6 +58,7 @@ export async function enqueuePrintJobs(
   args: { orderId: number; stationId: number; kinds: PrintKind[]; printable: PrintableOrder },
 ): Promise<number[]> {
   const { orderId, stationId, kinds, printable } = args;
+  await assertPrinterStation(tx, stationId);
   // Fixed order (kitchen first, then the customer ticket, then delivery; the agent prints by job id) whatever order the caller listed them in.
   const rows: { type: PrintKind; payload: unknown }[] = [];
   if (kinds.includes("kitchen")) rows.push({ type: "kitchen", payload: renderKitchenTicket(printable) });
@@ -74,24 +75,26 @@ export async function enqueuePrintJobs(
   return ids;
 }
 
-async function stationKind(tx: DbTransaction, stationId: number) {
+/** Last-line guard: Delivery stations have no printer; the actions refuse earlier with NO_PRINTER_STATION. */
+async function assertPrinterStation(tx: DbTransaction, stationId: number) {
   const [st] = await tx.select({ kind: s.stations.kind }).from(s.stations).where(eq(s.stations.id, stationId));
-  return st?.kind;
+  if (st?.kind === "delivery") throw new Error("print job for a delivery station");
 }
 
 /**
- * After an add-on is confirmed: ONE `additional` comanda (only that add-on's items) at the order's station and, for web
- * delivery orders handled at a DELIVERY station (same rule as defaultPrintKinds), the full `delivery` ticket again with the updated total (the cadet's earlier paper has the old one).
+ * After an add-on is confirmed: ONE `additional` comanda (only that add-on's items) at `stationId` and, for web
+ * delivery orders (same rule as defaultPrintKinds), the full `delivery` ticket again with the updated total (the cadet's earlier paper has the old one).
  */
 export async function enqueueAddonPrintJobs(
   tx: DbTransaction,
   input: { orderId: number; addonId: number; seq: number; stationId: number; withDelivery?: boolean },
 ): Promise<number[]> {
   const { orderId, addonId, seq, stationId, withDelivery = true } = input;
+  await assertPrinterStation(tx, stationId);
   const addonOrder = await loadPrintableOrder(tx, orderId, { addonId });
   if (!addonOrder) throw new Error("order vanished inside transaction");
   const rows: { type: PrintKind; payload: unknown }[] = [{ type: "additional", payload: renderAdditionalTicket(addonOrder, { seq }) }];
-  if (withDelivery && hasDeliveryTicket(addonOrder) && (await stationKind(tx, stationId)) === "delivery") {
+  if (withDelivery && hasDeliveryTicket(addonOrder)) {
     const full = await loadPrintableOrder(tx, orderId);
     rows.push({ type: "delivery", payload: renderUpdatableDeliveryTicket(full!) });
   }

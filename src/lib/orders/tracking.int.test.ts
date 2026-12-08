@@ -256,11 +256,11 @@ describe("tracking con adicionales", () => {
     await resetDb();
     const f = await seedMenuAndStaff();
     const o = await placeWebOrder(f, { paymentMethod: "transfer" });
-    const r = await approveOrder(db(), { orderId: o.id, userId: f.userId, stationId: f.otherStationId, paymentVerified: true, sector: null });
+    const r = await approveOrder(db(), { orderId: o.id, userId: f.userId, stationId: f.stationId, paymentVerified: true, sector: null });
     if (!r.ok) throw new Error(r.message);
     const [row] = await db().select({ token: s.orders.publicToken }).from(s.orders).where(eq(s.orders.id, o.id));
     const add = async (units: { productId: number; modifierIds: number[]; note: string }[]) => {
-      const a = await addOrderAddon(db(), { orderId: o.id, userId: f.userId, sector: null, units, idempotencyKey: randomUUID() });
+      const a = await addOrderAddon(db(), { orderId: o.id, userId: f.userId, sector: null, stationId: f.stationId, units, idempotencyKey: randomUUID() });
       if (!a.ok) throw new Error("addon failed");
       return a.data;
     };
@@ -272,7 +272,7 @@ describe("tracking con adicionales", () => {
     const { f, token, add } = await preparedTransfer();
     const before = (await getOrderForTracking(db(), token))!;
     const a = await add([melt(f)]);
-    const c = await confirmAddon(db(), { addonId: a.addonId, userId: f.userId, sector: null, paymentVerified: true });
+    const c = await confirmAddon(db(), { addonId: a.addonId, userId: f.userId, sector: null, stationId: f.stationId, paymentVerified: true });
     expect(c.ok).toBe(true);
     const after = (await getOrderForTracking(db(), token))!;
     expect(after.total).toBe(before.total + a.subtotal);
@@ -319,7 +319,7 @@ describe("tracking con adicionales", () => {
     const a = await add([melt(f)]);
     const t1 = (await getTrackingStatus(db(), token))!.updatedAt;
     expect(t1 > t0).toBe(true);
-    await confirmAddon(db(), { addonId: a.addonId, userId: f.userId, sector: null, paymentVerified: true });
+    await confirmAddon(db(), { addonId: a.addonId, userId: f.userId, sector: null, stationId: f.stationId, paymentVerified: true });
     const t2 = (await getTrackingStatus(db(), token))!.updatedAt;
     expect(t2 > t1).toBe(true);
   });

@@ -108,11 +108,11 @@ describe("selling a combo", () => {
 describe("a combo added to an order (add-on)", () => {
   it("keeps its contents when the add-on is confirmed later", async () => {
     const o = await placeWebOrder(fx, { paymentMethod: "transfer", units: [{ productId: fx.melt, modifierIds: [], note: "" }] });
-    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.otherStationId, paymentVerified: true, sector: null });
+    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, sector: null });
     if (!ok.ok) throw new Error(ok.message);
-    const a = await addOrderAddon(db(), { orderId: o.id, userId: fx.userId, sector: null, units: [{ productId: combo, modifierIds: [], note: "" }], idempotencyKey: crypto.randomUUID() });
+    const a = await addOrderAddon(db(), { orderId: o.id, userId: fx.userId, sector: null, stationId: fx.stationId, units: [{ productId: combo, modifierIds: [], note: "" }], idempotencyKey: crypto.randomUUID() });
     if (!a.ok) throw new Error(a.message);
-    expect(await confirmAddon(db(), { addonId: a.data.addonId, userId: fx.userId, sector: null, paymentVerified: true })).toMatchObject({ ok: true });
+    expect(await confirmAddon(db(), { addonId: a.data.addonId, userId: fx.userId, sector: null, stationId: fx.stationId, paymentVerified: true })).toMatchObject({ ok: true });
     const [added] = await db().select().from(s.orderItems).where(isNotNull(s.orderItems.addonId));
     expect(added.comboSnapshot).toEqual([
       { productId: fx.ranchita, name: "Ranchita simple", quantity: 4 },
@@ -149,7 +149,7 @@ describe("stock follows what was SOLD, not today's combo", () => {
 
   it("cancelling an order with a combo returns its drinks", async () => {
     const o = await placeWebOrder(fx, { units: [{ productId: combo, modifierIds: [], note: "" }] });
-    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.otherStationId, paymentVerified: true, sector: null });
+    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, sector: null });
     if (!ok.ok) throw new Error(ok.message);
     expect(await itemQty(cokeItem)).toBe(10_000 - 2000);
     expect(await cancelOrder(db(), { orderId: o.id, userId: fx.userId, reason: "prueba", sector: null })).toMatchObject({ ok: true });
@@ -158,12 +158,12 @@ describe("stock follows what was SOLD, not today's combo", () => {
 
   it("an add-on confirmed after the combo changed takes the drinks it was offered with", async () => {
     const o = await placeWebOrder(fx, { paymentMethod: "transfer", units: [{ productId: fx.melt, modifierIds: [], note: "" }] });
-    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.otherStationId, paymentVerified: true, sector: null });
+    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, sector: null });
     if (!ok.ok) throw new Error(ok.message);
-    const a = await addOrderAddon(db(), { orderId: o.id, userId: fx.userId, sector: null, units: [{ productId: combo, modifierIds: [], note: "" }], idempotencyKey: crypto.randomUUID() });
+    const a = await addOrderAddon(db(), { orderId: o.id, userId: fx.userId, sector: null, stationId: fx.stationId, units: [{ productId: combo, modifierIds: [], note: "" }], idempotencyKey: crypto.randomUUID() });
     if (!a.ok) throw new Error(a.message);
     await setComboItems(db(), combo, [{ productId: fx.ranchita, quantity: 4 }]);
-    expect(await confirmAddon(db(), { addonId: a.data.addonId, userId: fx.userId, sector: null, paymentVerified: true })).toMatchObject({ ok: true });
+    expect(await confirmAddon(db(), { addonId: a.data.addonId, userId: fx.userId, sector: null, stationId: fx.stationId, paymentVerified: true })).toMatchObject({ ok: true });
     expect(await itemQty(cokeItem)).toBe(10_000 - 2000);
   });
 });

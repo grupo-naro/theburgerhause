@@ -109,12 +109,12 @@ describe("queries filter by sector", () => {
     await approve(d.id);
     await approve(t.id);
     await db().update(s.printJobs).set({ status: "failed", error: "sin papel" });
-    // Each order printed kitchen + customer at this Mostrador station, so two failed jobs per order.
+    // The delivery order printed kitchen + customer + delivery here, the takeaway one kitchen + customer.
     const orderIds = async (sector: "delivery" | "mostrador") => [...new Set((await listFailedPrintJobs(db(), fx.stationId, { sector })).map((j) => j.orderId))];
     expect(await orderIds("delivery")).toEqual([d.id]);
     expect(await orderIds("mostrador")).toEqual([t.id]);
-    expect(await listFailedPrintJobs(db(), fx.stationId)).toHaveLength(4);
-    expect(await listFailedPrintJobs(db(), undefined, { sector: "delivery" })).toHaveLength(2);
+    expect(await listFailedPrintJobs(db(), fx.stationId)).toHaveLength(5);
+    expect(await listFailedPrintJobs(db(), undefined, { sector: "delivery" })).toHaveLength(3);
   });
 });
 
@@ -130,17 +130,18 @@ describe("cores reject the wrong sector BEFORE any write; admin (no sector) is e
     expect(await approve(d.id, "mostrador")).toMatchObject({ ok: true });
   });
 
-  it("approveOrder: delivery station on a takeaway order -> WRONG_SECTOR; the right sector and admin succeed and print on the approving station", async () => {
+  it("approveOrder: a Delivery station never approves (NO_PRINTER_STATION, nothing written); the right sector and admin succeed and print on the approving Mostrador station", async () => {
     const t = await placeWebOrder(fx, { fulfillment: "takeaway" });
     const before = await snapshot(t.id);
-    expect(await approve(t.id, "delivery", fx.otherStationId)).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    expect(await approve(t.id, "delivery", fx.otherStationId)).toMatchObject({ ok: false, code: "NO_PRINTER_STATION" });
     expect(await snapshot(t.id)).toBe(before);
     expect(await approve(t.id, "mostrador")).toMatchObject({ ok: true });
     const d = await placeWebOrder(fx, { fulfillment: "delivery" });
-    expect(await approve(d.id, null, fx.otherStationId)).toMatchObject({ ok: true });
+    expect(await approve(d.id, null, fx.otherStationId)).toMatchObject({ ok: false, code: "NO_PRINTER_STATION" });
+    expect(await approve(d.id, null, fx.stationId)).toMatchObject({ ok: true });
     const jobs = await db().select().from(s.printJobs).where(eq(s.printJobs.orderId, d.id));
-    expect(jobs.length).toBeGreaterThan(0);
-    expect(jobs.every((j) => j.stationId === fx.otherStationId)).toBe(true);
+    expect(jobs.map((j) => j.type)).toEqual(["kitchen", "customer", "delivery"]);
+    expect(jobs.every((j) => j.stationId === fx.stationId)).toBe(true);
   });
 
   it("approveOrder: the sector check comes before the payment verification rule", async () => {
@@ -224,7 +225,7 @@ describe("station header failed-print count is scoped like the workspace list", 
     await db().update(s.printJobs).set({ status: "failed", error: "sin papel" });
     const own = await getStationHeader(db(), fx.stationId, "mostrador");
     expect(own?.failedCount).toBe((await listFailedPrintJobs(db(), fx.stationId, { sector: "mostrador" })).length);
-    expect(own?.failedCount).toBe(2); // only the takeaway order's kitchen + customer tickets
-    expect((await getStationHeader(db(), fx.stationId, null))?.failedCount).toBe(4); // admin: the station's own jobs, all of them (kitchen + customer per order)
+    expect(own?.failedCount).toBe(2); // only the takeaway order's kitchen + customer tickets (the delivery order is the other sector's)
+    expect((await getStationHeader(db(), fx.stationId, null))?.failedCount).toBe(5); // admin: the station's own jobs, all of them (3 for the delivery order, 2 for the takeaway one)
   });
 });

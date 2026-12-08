@@ -45,16 +45,16 @@ describe("cost snapshot on every sale", () => {
 
   it("legacy add-on json without cost", async () => {
     const o = await placeWebOrder(fx, { paymentMethod: "transfer", units: [{ productId: fx.melt, modifierIds: [], note: "" }] });
-    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.otherStationId, paymentVerified: true, sector: null });
+    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, sector: null });
     if (!ok.ok) throw new Error(ok.message);
-    const a = await addOrderAddon(db(), { orderId: o.id, userId: fx.userId, sector: null, units: [{ productId: fx.ranchita, modifierIds: [fx.dips], note: "" }], idempotencyKey: randomUUID() });
+    const a = await addOrderAddon(db(), { orderId: o.id, userId: fx.userId, sector: null, stationId: fx.stationId, units: [{ productId: fx.ranchita, modifierIds: [fx.dips], note: "" }], idempotencyKey: randomUUID() });
     if (!a.ok) throw new Error(a.message);
     // Simulate an add-on stored before costs existed: strip every cost key from its JSON.
     const [row] = await db().select({ units: s.orderAddons.units }).from(s.orderAddons).where(eq(s.orderAddons.id, a.data.addonId));
     const legacy = JSON.parse(JSON.stringify(row.units), (k, v) => (k === "cost" ? undefined : v));
     await db().update(s.orderAddons).set({ units: legacy }).where(eq(s.orderAddons.id, a.data.addonId));
 
-    const c = await confirmAddon(db(), { addonId: a.data.addonId, userId: fx.userId, sector: null, paymentVerified: true });
+    const c = await confirmAddon(db(), { addonId: a.data.addonId, userId: fx.userId, sector: null, stationId: fx.stationId, paymentVerified: true });
     expect(c).toMatchObject({ ok: true });
     const added = await db().select().from(s.orderItems).where(isNotNull(s.orderItems.addonId));
     expect(added).toHaveLength(1);
@@ -63,12 +63,12 @@ describe("cost snapshot on every sale", () => {
 
   it("an add-on keeps the cost it had when it was created", async () => {
     const o = await placeWebOrder(fx, { paymentMethod: "transfer", units: [{ productId: fx.melt, modifierIds: [], note: "" }] });
-    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.otherStationId, paymentVerified: true, sector: null });
+    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, sector: null });
     if (!ok.ok) throw new Error(ok.message);
-    const a = await addOrderAddon(db(), { orderId: o.id, userId: fx.userId, sector: null, units: [{ productId: fx.ranchita, modifierIds: [], note: "" }], idempotencyKey: randomUUID() });
+    const a = await addOrderAddon(db(), { orderId: o.id, userId: fx.userId, sector: null, stationId: fx.stationId, units: [{ productId: fx.ranchita, modifierIds: [], note: "" }], idempotencyKey: randomUUID() });
     if (!a.ok) throw new Error(a.message);
     await db().update(s.products).set({ cost: 123400 }).where(eq(s.products.id, fx.ranchita));
-    const c = await confirmAddon(db(), { addonId: a.data.addonId, userId: fx.userId, sector: null, paymentVerified: true });
+    const c = await confirmAddon(db(), { addonId: a.data.addonId, userId: fx.userId, sector: null, stationId: fx.stationId, paymentVerified: true });
     expect(c.ok).toBe(true);
     const [added] = await db().select().from(s.orderItems).where(isNotNull(s.orderItems.addonId));
     expect(added.unitCostSnapshot).toBe(280000);
@@ -100,14 +100,14 @@ describe("patties snapshot on every sale", () => {
 
   it("legacy add-on json without patties confirms with 0", async () => {
     const o = await placeWebOrder(fx, { paymentMethod: "transfer", units: [{ productId: fx.melt, modifierIds: [], note: "" }] });
-    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.otherStationId, paymentVerified: true, sector: null });
+    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, sector: null });
     if (!ok.ok) throw new Error(ok.message);
-    const a = await addOrderAddon(db(), { orderId: o.id, userId: fx.userId, sector: null, units: [{ productId: fx.ranchita, modifierIds: [], note: "" }], idempotencyKey: randomUUID() });
+    const a = await addOrderAddon(db(), { orderId: o.id, userId: fx.userId, sector: null, stationId: fx.stationId, units: [{ productId: fx.ranchita, modifierIds: [], note: "" }], idempotencyKey: randomUUID() });
     if (!a.ok) throw new Error(a.message);
     const [row] = await db().select({ units: s.orderAddons.units }).from(s.orderAddons).where(eq(s.orderAddons.id, a.data.addonId));
     const legacy = JSON.parse(JSON.stringify(row.units), (k, v) => (k === "patties" ? undefined : v));
     await db().update(s.orderAddons).set({ units: legacy }).where(eq(s.orderAddons.id, a.data.addonId));
-    const c = await confirmAddon(db(), { addonId: a.data.addonId, userId: fx.userId, sector: null, paymentVerified: true });
+    const c = await confirmAddon(db(), { addonId: a.data.addonId, userId: fx.userId, sector: null, stationId: fx.stationId, paymentVerified: true });
     expect(c).toMatchObject({ ok: true });
     const [added] = await db().select().from(s.orderItems).where(isNotNull(s.orderItems.addonId));
     expect(added.pattiesSnapshot).toBe(0);
@@ -115,12 +115,12 @@ describe("patties snapshot on every sale", () => {
 
   it("an add-on keeps the patties it had when it was created", async () => {
     const o = await placeWebOrder(fx, { paymentMethod: "transfer", units: [{ productId: fx.melt, modifierIds: [], note: "" }] });
-    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.otherStationId, paymentVerified: true, sector: null });
+    const ok = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, sector: null });
     if (!ok.ok) throw new Error(ok.message);
-    const a = await addOrderAddon(db(), { orderId: o.id, userId: fx.userId, sector: null, units: [{ productId: fx.ranchita, modifierIds: [], note: "" }], idempotencyKey: randomUUID() });
+    const a = await addOrderAddon(db(), { orderId: o.id, userId: fx.userId, sector: null, stationId: fx.stationId, units: [{ productId: fx.ranchita, modifierIds: [], note: "" }], idempotencyKey: randomUUID() });
     if (!a.ok) throw new Error(a.message);
     await db().update(s.products).set({ patties: 1 }).where(eq(s.products.id, fx.ranchita));
-    await confirmAddon(db(), { addonId: a.data.addonId, userId: fx.userId, sector: null, paymentVerified: true });
+    await confirmAddon(db(), { addonId: a.data.addonId, userId: fx.userId, sector: null, stationId: fx.stationId, paymentVerified: true });
     const [added] = await db().select().from(s.orderItems).where(isNotNull(s.orderItems.addonId));
     expect(added.pattiesSnapshot).toBe(2);
   });

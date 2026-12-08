@@ -48,6 +48,7 @@ export async function seedAddon(orderId: number): Promise<{ addonId: number; seq
     orderId,
     userId: cajera.id,
     sector: null,
+    stationId: null,
     units: [{ productId: product.id, modifierIds: [], note: "" }],
     idempotencyKey: randomUUID(),
   });
@@ -57,7 +58,7 @@ export async function seedAddon(orderId: number): Promise<{ addonId: number; seq
 
 export async function confirmAddonInDb(addonId: number): Promise<void> {
   const cajera = await findUser("cajera");
-  const r = await confirmAddon(db(), { addonId, userId: cajera.id, sector: null, paymentVerified: true });
+  const r = await confirmAddon(db(), { addonId, userId: cajera.id, sector: null, stationId: null, paymentVerified: true });
   if (!r.ok) throw new Error(`could not confirm the add-on: ${r.code}`);
 }
 

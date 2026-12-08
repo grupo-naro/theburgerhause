@@ -5,7 +5,7 @@ import * as s from "@/db/schema";
 import { pgErrorCode } from "./create-order";
 import { decideTask, type Sector } from "./sector";
 import { enqueuePrintJobs, loadPrintableOrder } from "./print-jobs";
-import { defaultPrintKinds } from "./print-kinds";
+import { DELIVERY_STATION_NO_PRINT_MESSAGE, defaultPrintKinds } from "./print-kinds";
 import { failure, isId, transitionOrder, UNEXPECTED_MESSAGE, type OrderResult } from "./transition";
 
 /**
@@ -60,6 +60,7 @@ export async function approveOrder(db: Db, raw: ApproveOrderInput): Promise<Orde
     return await db.transaction(async (tx): Promise<OrderResult<ApproveOrderData>> => {
       const [station] = await tx.select({ id: s.stations.id, kind: s.stations.kind }).from(s.stations).where(eq(s.stations.id, stationId));
       if (!station) return failure("STATION_REQUIRED", STATION_REQUIRED_MESSAGE);
+      if (station.kind === "delivery") return failure("NO_PRINTER_STATION", DELIVERY_STATION_NO_PRINT_MESSAGE);
 
       // Lock first: the payment rule depends on the method, and a double approve queues here.
       const [locked] = await tx
@@ -99,7 +100,7 @@ export async function approveOrder(db: Db, raw: ApproveOrderInput): Promise<Orde
       // Snapshot rows read AFTER the update so the ticket shows the final payment state.
       const printable = await loadPrintableOrder(tx, orderId);
       if (!printable) throw new Error("order vanished inside transaction");
-      const printJobIds = await enqueuePrintJobs(tx, { orderId, stationId, kinds: defaultPrintKinds(station.kind, printable), printable });
+      const printJobIds = await enqueuePrintJobs(tx, { orderId, stationId, kinds: defaultPrintKinds(printable), printable });
 
       return {
         ok: true,

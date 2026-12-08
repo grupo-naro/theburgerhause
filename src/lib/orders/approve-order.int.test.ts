@@ -11,12 +11,13 @@ import { placeWebOrder, seedMenuAndStaff, type Fx } from "@/test-support/orders"
 import { approveOrder, ORDER_CHANGED_MESSAGE } from "./approve-order";
 import { editPendingOrder } from "./order-edit";
 import { orderToPrintable } from "./printable";
+import { DELIVERY_STATION_NO_PRINT_MESSAGE } from "./print-kinds";
 
 const db = () => testDb();
 let fx: Fx;
 
 const approve = (orderId: number, over: Partial<Parameters<typeof approveOrder>[1]> = {}) =>
-  approveOrder(db(), { orderId, userId: fx.userId, stationId: fx.otherStationId /* Delivery station: the default order is a delivery */, paymentVerified: false, sector: null, ...over });
+  approveOrder(db(), { orderId, userId: fx.userId, stationId: fx.stationId /* Mostrador station: the only kind that prints */, paymentVerified: false, sector: null, ...over });
 const order = async (id: number) => (await db().select().from(s.orders).where(eq(s.orders.id, id)))[0];
 const jobs = (orderId?: number) =>
   orderId
@@ -79,7 +80,7 @@ describe("approveOrder: payment rules and state", () => {
       status: "en_preparacion",
       paymentStatus: "pending",
       approvedBy: fx.userId,
-      stationId: fx.otherStationId,
+      stationId: fx.stationId,
     });
     expect(row.approvedAt).toBeInstanceOf(Date);
   });
@@ -123,14 +124,12 @@ describe("approveOrder: payment rules and state", () => {
 describe("approveOrder: print jobs", () => {
   // fx.stationId = Mostrador station, fx.otherStationId = Delivery station.
   for (const [fulfillment, paymentMethod, station, expected] of [
-    ["delivery", "cash", "otherStationId", ["kitchen", "customer", "delivery"]],
-    ["delivery", "transfer", "otherStationId", ["kitchen", "customer", "delivery"]],
+    ["delivery", "cash", "stationId", ["kitchen", "customer", "delivery"]], // the counter approves delivery orders: all three tickets there
+    ["delivery", "transfer", "stationId", ["kitchen", "customer", "delivery"]],
     ["takeaway", "cash", "stationId", ["kitchen", "customer"]],
     ["takeaway", "transfer", "stationId", ["kitchen", "customer"]],
-    ["delivery", "cash", "stationId", ["kitchen", "customer"]], // admin approving a delivery order at a Mostrador station: station kind rules
-    ["takeaway", "cash", "otherStationId", ["kitchen", "customer"]], // a takeaway order has no dispatch ticket even at a Delivery station
   ] as const) {
-    it(`${fulfillment}/${paymentMethod} approved at a ${station === "stationId" ? "Mostrador" : "Delivery"} station: ${expected.join(" + ")}`, async () => {
+    it(`${fulfillment}/${paymentMethod} approved at a Mostrador station: ${expected.join(" + ")}`, async () => {
       const o = await placeWebOrder(fx, { fulfillment, paymentMethod });
       const r = await approve(o.id, { paymentVerified: true, stationId: fx[station] });
       if (!r.ok) throw new Error(r.message);
@@ -179,6 +178,15 @@ describe("approveOrder: print jobs", () => {
       }
     });
   }
+
+  it("a Delivery station never prints: NO_PRINTER_STATION, the order stays pending and nothing is written", async () => {
+    const o = await placeWebOrder(fx, { fulfillment: "delivery" });
+    const r = await approve(o.id, { stationId: fx.otherStationId, sector: null });
+    expect(r).toMatchObject({ ok: false, code: "NO_PRINTER_STATION", message: DELIVERY_STATION_NO_PRINT_MESSAGE });
+    expect((await order(o.id)).status).toBe("pendiente_aprobacion");
+    expect(await jobs(o.id)).toEqual([]);
+    expect((await events(o.id)).some((e) => e.toStatus === "en_preparacion")).toBe(false);
+  });
 
   it("print payloads keep the ORIGINAL snapshot names and prices after the catalog changes", async () => {
     const o = await placeWebOrder(fx, { paymentMethod: "cash" });
@@ -288,7 +296,7 @@ describe("approveOrder: notifications", () => {
         { channel: "orders_changed", payload: { orderId: o.id, status: "en_preparacion", event: "status" } },
       ]);
       const prints = received.filter((x) => x.channel === "print_job_created").map((x) => x.payload);
-      expect(prints).toEqual(r.data.printJobIds.map((jobId) => ({ jobId, stationId: fx.otherStationId })));
+      expect(prints).toEqual(r.data.printJobIds.map((jobId) => ({ jobId, stationId: fx.stationId })));
     } finally {
       await client.end();
     }

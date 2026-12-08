@@ -96,7 +96,7 @@ export async function addAddonAction(input: unknown): Promise<ActionResult<AddOr
   const parsed = addAddonSchema.safeParse(input);
   if (!parsed.success) return invalid();
   const { session, sector } = auth;
-  return run(() => addOrderAddon(getDb(), { ...parsed.data, sector, userId: session.user.id }));
+  return run(() => addOrderAddon(getDb(), { ...parsed.data, sector, userId: session.user.id, stationId: session.stationId }));
 }
 
 export async function confirmAddonAction(input: unknown): Promise<ActionResult<ConfirmAddonData>> {
@@ -105,7 +105,7 @@ export async function confirmAddonAction(input: unknown): Promise<ActionResult<C
   const parsed = confirmSchema.safeParse(input);
   if (!parsed.success) return invalid();
   const { session, sector } = auth;
-  return run(() => confirmAddon(getDb(), { ...parsed.data, sector, userId: session.user.id }));
+  return run(() => confirmAddon(getDb(), { ...parsed.data, sector, userId: session.user.id, stationId: session.stationId }));
 }
 
 export async function cancelAddonAction(input: unknown): Promise<ActionResult<{ addonId: number }>> {

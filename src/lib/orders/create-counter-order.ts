@@ -191,7 +191,7 @@ async function place(
   // Tickets are rendered from the SNAPSHOT rows just written (never from the live catalog).
   const printable = await loadPrintableOrder(tx, order.id);
   if (!printable) throw new Error("order vanished inside transaction");
-  const printJobIds = await enqueuePrintJobs(tx, { orderId: order.id, stationId, kinds: defaultPrintKinds("mostrador", printable), printable });
+  const printJobIds = await enqueuePrintJobs(tx, { orderId: order.id, stationId, kinds: defaultPrintKinds(printable), printable });
 
   // Delivered only if the transaction commits.
   await notifyInTx(tx, ORDERS_CHANNEL, { orderId: order.id, status: "en_preparacion", event: "created" });

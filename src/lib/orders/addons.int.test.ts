@@ -36,7 +36,7 @@ async function seedDrink(qty: number) {
 /** A web order approved into en_preparacion. */
 async function prepared(paymentMethod: "cash" | "transfer", units?: unknown[]) {
   const o = await placeWebOrder(fx, { paymentMethod, units });
-  const r = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.otherStationId, paymentVerified: true, sector: null });
+  const r = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, sector: null });
   if (!r.ok) throw new Error(r.message);
   return o.id;
 }
@@ -55,9 +55,9 @@ async function counterOrder(units: ReturnType<typeof unit>[]) {
 }
 
 const add = (orderId: number, units: ReturnType<typeof unit>[], over: Partial<Parameters<typeof addOrderAddon>[1]> = {}) =>
-  addOrderAddon(db(), { orderId, userId: fx.userId, sector: null, units, idempotencyKey: randomUUID(), ...over });
+  addOrderAddon(db(), { orderId, userId: fx.userId, sector: null, stationId: fx.stationId, units, idempotencyKey: randomUUID(), ...over });
 const confirm = (addonId: number, over: Partial<Parameters<typeof confirmAddon>[1]> = {}) =>
-  confirmAddon(db(), { addonId, userId: fx.userId, sector: null, paymentVerified: true, ...over });
+  confirmAddon(db(), { addonId, userId: fx.userId, sector: null, stationId: fx.stationId, paymentVerified: true, ...over });
 
 beforeEach(async () => {
   await resetDb();
@@ -279,13 +279,38 @@ describe("addons", () => {
     expect(await itemQty(drink.itemId)).toBe(5000);
   });
 
-  it("pedido sin estación no deja movimientos de stock", async () => {
+  it("sin estación Mostrador donde imprimir el adicional se aplica igual, sin job de impresión", async () => {
     const drink = await seedDrink(5);
     const id = await prepared("cash");
     await db().update(s.orders).set({ stationId: null }).where(eq(s.orders.id, id));
-    expect(await add(id, [unit(drink.productId)])).toMatchObject({ ok: false, code: "UNEXPECTED" });
-    expect(await itemQty(drink.itemId)).toBe(5000);
-    expect(await db().select().from(s.orderAddons)).toHaveLength(0);
+    const before = (await jobs(id)).length;
+    expect(await add(id, [unit(drink.productId)], { stationId: null })).toMatchObject({ ok: true, data: { status: "confirmado" } });
+    expect(await itemQty(drink.itemId)).toBe(4000);
+    expect(await jobs(id)).toHaveLength(before);
+  });
+
+  it("pedido aprobado en una estación Delivery: el adicional se imprime (additional + delivery) en la estación Mostrador que confirma, nunca en la de Delivery", async () => {
+    const id = await prepared("transfer");
+    await db().update(s.orders).set({ stationId: fx.otherStationId }).where(eq(s.orders.id, id)); // legacy: approved at a Delivery station
+    await db().delete(s.printJobs);
+    const p = await add(id, [unit(fx.melt)], { stationId: fx.otherStationId });
+    if (!p.ok) throw new Error(p.message);
+    expect(await jobs(id)).toHaveLength(0);
+    expect(await confirm(p.data.addonId, { sector: "mostrador", stationId: fx.stationId })).toMatchObject({ ok: true });
+    expect((await jobs(id)).map((j) => [j.type, j.stationId])).toEqual([["additional", fx.stationId], ["delivery", fx.stationId]]);
+  });
+
+  it("encargada en una PC de Delivery sobre un pedido de una estación Delivery: el adicional se aplica sin imprimir; sobre un pedido de Mostrador imprime en el de la orden", async () => {
+    const legacy = await prepared("cash");
+    await db().update(s.orders).set({ stationId: fx.otherStationId }).where(eq(s.orders.id, legacy));
+    await db().delete(s.printJobs);
+    expect(await add(legacy, [unit(fx.melt)], { stationId: fx.otherStationId })).toMatchObject({ ok: true });
+    expect(await jobs(legacy)).toHaveLength(0);
+
+    const normal = await prepared("cash"); // approved at the Mostrador station
+    const before = (await jobs(normal)).length;
+    expect(await add(normal, [unit(fx.melt)], { stationId: fx.otherStationId })).toMatchObject({ ok: true });
+    expect((await jobs(normal)).slice(before).map((j) => [j.type, j.stationId])).toEqual([["additional", fx.stationId], ["delivery", fx.stationId]]);
   });
 
   it("respeta el sector", async () => {
@@ -420,7 +445,7 @@ describe("concurrency and invariants (M7)", () => {
     if (!e1.ok) throw new Error(e1.message);
     await expectInvariants(t.id, drink);
     const { total } = await order(t.id);
-    expect(await approveOrder(db(), { orderId: t.id, userId: fx.userId, stationId: fx.otherStationId, paymentVerified: true, sector: null, expectedTotal: total })).toMatchObject({ ok: true });
+    expect(await approveOrder(db(), { orderId: t.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, sector: null, expectedTotal: total })).toMatchObject({ ok: true });
     const ta = await add(t.id, [unit(drink.productId), unit(fx.ranchita, [fx.dips, fx.sinCheddar])]);
     const tb = await add(t.id, [unit(drink.productId)]);
     if (!ta.ok || !tb.ok) throw new Error("setup");
@@ -433,7 +458,7 @@ describe("concurrency and invariants (M7)", () => {
     const cItems = await items(c.id);
     const e2 = await editPendingOrder(db(), { orderId: c.id, userId: fx.userId, sector: null, removeItemIds: [cItems[0].id], addUnits: [unit(fx.ranchita, [fx.descuento])] });
     if (!e2.ok) throw new Error(e2.message);
-    expect(await approveOrder(db(), { orderId: c.id, userId: fx.userId, stationId: fx.otherStationId, paymentVerified: false, sector: null })).toMatchObject({ ok: true });
+    expect(await approveOrder(db(), { orderId: c.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: false, sector: null })).toMatchObject({ ok: true });
     expect(await add(c.id, [unit(drink.productId), unit(drink.productId)])).toMatchObject({ ok: true, data: { status: "confirmado" } });
     await expectInvariants(c.id, drink);
 

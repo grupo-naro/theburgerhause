@@ -8,7 +8,7 @@ import { STATION_REQUIRED_MESSAGE } from "./approve-order";
 import { pgErrorCode } from "./create-order";
 import { decideTask, type Sector } from "./sector";
 import { enqueueAddonPrintJobs, enqueuePrintJobs, loadPrintableOrder } from "./print-jobs";
-import { resolvePrintKinds, type PrintWhich } from "./print-kinds";
+import { DELIVERY_STATION_NO_PRINT_MESSAGE, resolvePrintKinds, type PrintWhich } from "./print-kinds";
 import { currentStateMessage, failure, isId, UNEXPECTED_MESSAGE, type OrderResult } from "./transition";
 
 /**
@@ -42,6 +42,7 @@ export async function reprintOrder(db: Db, raw: ReprintOrderInput): Promise<Orde
     return await db.transaction(async (tx): Promise<OrderResult<ReprintOrderData>> => {
       const [station] = await tx.select({ id: s.stations.id, kind: s.stations.kind }).from(s.stations).where(eq(s.stations.id, stationId));
       if (!station) return failure("STATION_REQUIRED", STATION_REQUIRED_MESSAGE);
+      if (station.kind === "delivery") return failure("NO_PRINTER_STATION", DELIVERY_STATION_NO_PRINT_MESSAGE);
 
       const [order] = await tx
         .select({ status: s.orders.status, fulfillment: s.orders.fulfillment, channel: s.orders.channel })
@@ -58,7 +59,7 @@ export async function reprintOrder(db: Db, raw: ReprintOrderInput): Promise<Orde
         );
       }
 
-      const kinds = resolvePrintKinds(which, station.kind, order);
+      const kinds = resolvePrintKinds(which, order);
       if (!kinds) return failure("VALIDATION", NO_DELIVERY_TICKET_MESSAGE);
 
       const printable = await loadPrintableOrder(tx, orderId);
@@ -95,8 +96,9 @@ export async function reprintAddonTicket(db: Db, raw: ReprintAddonInput): Promis
 
   try {
     return await db.transaction(async (tx): Promise<OrderResult<ReprintOrderData>> => {
-      const [station] = await tx.select({ id: s.stations.id }).from(s.stations).where(eq(s.stations.id, stationId));
+      const [station] = await tx.select({ id: s.stations.id, kind: s.stations.kind }).from(s.stations).where(eq(s.stations.id, stationId));
       if (!station) return failure("STATION_REQUIRED", STATION_REQUIRED_MESSAGE);
+      if (station.kind === "delivery") return failure("NO_PRINTER_STATION", DELIVERY_STATION_NO_PRINT_MESSAGE);
 
       const [order] = await tx
         .select({ status: s.orders.status, fulfillment: s.orders.fulfillment })

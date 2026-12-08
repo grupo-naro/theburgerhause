@@ -31,6 +31,7 @@ export type DispatchFailureCode =
   | "CADET_NOT_FOUND"
   | "NOT_DELIVERY"
   | "WRONG_SECTOR"
+  | "NO_PRINTER_STATION"
   /** Currently unused; kept for a possible "Deshacer Listo" action. Kitchen undo on an order that is already back in preparation (a second screen got there first). */
   | "ALREADY_IN_PREPARATION"
   | "UNEXPECTED";

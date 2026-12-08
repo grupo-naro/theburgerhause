@@ -8,14 +8,15 @@ import { getEnv } from "@/lib/env";
 import { placeWebOrder, seedMenuAndStaff, type Fx } from "@/test-support/orders";
 import { approveOrder } from "./approve-order";
 import { rejectOrder } from "./reject-order";
+import { DELIVERY_STATION_NO_PRINT_MESSAGE } from "./print-kinds";
 import { reprintAddonTicket, reprintOrder } from "./reprint";
 
 const db = () => testDb();
 let fx: Fx;
 
 const reprint = (orderId: number, which: unknown, over: Partial<Parameters<typeof reprintOrder>[1]> = {}) =>
-  reprintOrder(db(), { orderId, userId: fx.otherUserId, stationId: fx.otherStationId, which: which as "both", sector: null, ...over });
-const approved = async (fulfillment: "delivery" | "takeaway" = "delivery", at: number = fx.otherStationId) => {
+  reprintOrder(db(), { orderId, userId: fx.otherUserId, stationId: fx.stationId, which: which as "both", sector: null, ...over });
+const approved = async (fulfillment: "delivery" | "takeaway" = "delivery", at: number = fx.stationId) => {
   const o = await placeWebOrder(fx, { paymentMethod: "transfer", fulfillment });
   await approveOrder(db(), { sector: null, orderId: o.id, userId: fx.userId, stationId: at, paymentVerified: true });
   return o;
@@ -42,10 +43,10 @@ describe("reprintOrder", () => {
     const fresh = all.slice(3);
     expect(fresh.map((j) => j.id)).toEqual(r.data.printJobIds);
     expect(fresh.map((j) => j.type)).toEqual(["customer", "delivery"]);
-    for (const j of fresh) expect(j).toMatchObject({ stationId: fx.otherStationId, status: "pending", attempts: 0 });
+    for (const j of fresh) expect(j).toMatchObject({ stationId: fx.stationId, status: "pending", attempts: 0 });
     expect(fresh[0].payload).toEqual(all[1].payload);
     expect(fresh[1].payload).toEqual(all[2].payload);
-    expect(all.slice(0, 3).every((j) => j.stationId === fx.otherStationId)).toBe(true); // originals untouched
+    expect(all.slice(0, 3).every((j) => j.stationId === fx.stationId)).toBe(true); // originals untouched
     const evs = await events(o.id);
     expect(evs.at(-1)).toMatchObject({
       fromStatus: "en_preparacion",
@@ -69,7 +70,7 @@ describe("reprintOrder", () => {
   });
 
   it("kitchen: exactly ONE kitchen job at the current station, whatever the order; the payload is the comanda", async () => {
-    for (const [fulfillment, at] of [["delivery", fx.otherStationId], ["takeaway", fx.stationId]] as const) {
+    for (const [fulfillment, at] of [["delivery", fx.stationId], ["takeaway", fx.stationId]] as const) {
       const o = await approved(fulfillment, at);
       const before = await jobs(o.id);
       const r = await reprint(o.id, "kitchen", { stationId: at });
@@ -107,15 +108,43 @@ describe("reprintOrder", () => {
     expect(await events(o.id)).toHaveLength(2);
   });
 
-  it("goes to the CURRENT station, not the approving one", async () => {
-    const o = await approved("delivery", fx.stationId); // admin approved it at a Mostrador station: customer ticket only
-    expect((await jobs(o.id)).map((j) => [j.type, j.stationId])).toEqual([["kitchen", fx.stationId], ["customer", fx.stationId]]);
-    const r = await reprint(o.id, "both"); // reprinted at the Delivery station: customer + dispatch there
+  it("goes to the CURRENT Mostrador station, not the approving one", async () => {
+    const [m2] = await db().insert(s.stations).values({ name: "Mostrador 2", kind: "mostrador" }).returning({ id: s.stations.id });
+    const o = await approved("delivery", fx.stationId);
+    expect((await jobs(o.id)).map((j) => [j.type, j.stationId])).toEqual([["kitchen", fx.stationId], ["customer", fx.stationId], ["delivery", fx.stationId]]);
+    const r = await reprint(o.id, "both", { stationId: m2.id });
     if (!r.ok) throw new Error(r.message);
-    expect((await jobs(o.id)).slice(2).map((j) => [j.type, j.stationId])).toEqual([
-      ["customer", fx.otherStationId],
-      ["delivery", fx.otherStationId],
+    expect((await jobs(o.id)).slice(3).map((j) => [j.type, j.stationId])).toEqual([
+      ["customer", m2.id],
+      ["delivery", m2.id],
     ]);
+  });
+
+  it("a Delivery station never prints: NO_PRINTER_STATION, nothing written (order and add-on reprints)", async () => {
+    const o = await approved("delivery");
+    const before = (await jobs(o.id)).length;
+    const events0 = (await events(o.id)).length;
+    for (const which of ["both", "kitchen", "delivery", "customer"]) {
+      expect(await reprint(o.id, which, { stationId: fx.otherStationId })).toMatchObject({
+        ok: false,
+        code: "NO_PRINTER_STATION",
+        message: DELIVERY_STATION_NO_PRINT_MESSAGE,
+      });
+    }
+    expect(await reprintAddonTicket(db(), { orderId: o.id, addonSeq: 1, userId: fx.userId, stationId: fx.otherStationId, sector: null })).toMatchObject({
+      ok: false,
+      code: "NO_PRINTER_STATION",
+    });
+    expect(await jobs(o.id)).toHaveLength(before);
+    expect(await events(o.id)).toHaveLength(events0);
+  });
+
+  it("delivery reprint of a delivery order at a Mostrador station: exactly one delivery job", async () => {
+    const o = await approved("delivery");
+    const before = (await jobs(o.id)).length;
+    const r = await reprint(o.id, "delivery", { stationId: fx.stationId });
+    if (!r.ok) throw new Error(r.message);
+    expect((await jobs(o.id)).slice(before).map((j) => [j.type, j.stationId])).toEqual([["delivery", fx.stationId]]);
   });
 
   it("the legacy 'ticket' kind is no longer accepted", async () => {
@@ -177,7 +206,7 @@ describe("reprintOrder", () => {
         { orderId: o.id, status: "en_preparacion", event: "updated" },
       ]);
       expect(got.filter((g) => g.channel === "print_job_created").map((g) => g.payload)).toEqual(
-        r.data.printJobIds.map((jobId) => ({ jobId, stationId: fx.otherStationId })),
+        r.data.printJobIds.map((jobId) => ({ jobId, stationId: fx.stationId })),
       );
     } finally {
       await client.end();
@@ -197,7 +226,7 @@ describe("reprintOrder sector", () => {
 
 describe("reprintAddonTicket", () => {
   const addonReprint = (orderId: number, addonSeq: number, over: Partial<Parameters<typeof reprintAddonTicket>[1]> = {}) =>
-    reprintAddonTicket(db(), { orderId, addonSeq, userId: fx.otherUserId, stationId: fx.otherStationId, sector: null, ...over });
+    reprintAddonTicket(db(), { orderId, addonSeq, userId: fx.otherUserId, stationId: fx.stationId, sector: null, ...over });
   const withAddon = async (status: "confirmado" | "pendiente_pago" = "confirmado") => {
     const o = await approved();
     const [a] = await db().insert(s.orderAddons).values({ orderId: o.id, seq: 1, status, units: [], subtotal: 1 }).returning();

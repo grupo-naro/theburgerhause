@@ -96,6 +96,16 @@ const orderCols = {
 
 const clip = (note: string) => (note.length <= NOTE_MAX ? note : `${note.slice(0, NOTE_MAX - 1)}…`);
 
+async function mostradorStation(tx: DbTransaction, stationId: number | null): Promise<number | null> {
+  if (stationId === null) return null;
+  const [st] = await tx.select({ kind: s.stations.kind }).from(s.stations).where(eq(s.stations.id, stationId));
+  return st?.kind === "mostrador" ? stationId : null;
+}
+
+async function addonPrintStation(tx: DbTransaction, acting: number | null, orderStation: number | null): Promise<number | null> {
+  return (await mostradorStation(tx, acting)) ?? (await mostradorStation(tx, orderStation));
+}
+
 /**
  * Applies a confirmed add-on inside the caller's transaction (order already locked and validated): stock first
  * (writes nothing on shortage), then the add-on row via `persist`, items, totals, ticket, event and notify.
@@ -110,11 +120,13 @@ async function applyConfirmed(
     subtotal: number;
     seq: number;
     persist: () => Promise<number>;
+    actingStationId: number | null;
   },
 ): Promise<{ ok: true; addonId: number; menuChanged: boolean } | OutOfStockFailure | { ok: false; code: "UNEXPECTED"; message: string }> {
   const { orderId, order, userId, units, subtotal, seq } = args;
-  // Before any write (stock included): the ticket needs the order's station.
-  if (order.stationId === null) return { ok: false, code: "UNEXPECTED", message: UNEXPECTED_MESSAGE };
+  // Before any write (stock included): where the ticket prints. The acting station when it is a Mostrador one, else the
+  // order's own station if that is a Mostrador one, else nowhere (a manager at a Delivery PC on a legacy order): the add-on still succeeds.
+  const printStationId = await addonPrintStation(tx, args.actingStationId, order.stationId);
   const stock = await adjustStockForOrder(tx, { orderId, add: units.map(toStockUnit), remove: [], userId });
   if (!stock.ok) return outOfStock(stock);
 
@@ -125,7 +137,7 @@ async function applyConfirmed(
     .update(s.orders)
     .set({ subtotal: sql`${s.orders.subtotal} + ${subtotal}`, total: sql`${s.orders.total} + ${subtotal}` })
     .where(eq(s.orders.id, orderId));
-  await enqueueAddonPrintJobs(tx, { orderId, addonId, seq, stationId: order.stationId });
+  if (printStationId !== null) await enqueueAddonPrintJobs(tx, { orderId, addonId, seq, stationId: printStationId });
   await tx.insert(s.orderEvents).values({
     orderId,
     fromStatus: order.status,
@@ -146,6 +158,8 @@ export type AddOrderAddonInput = {
   sector: Sector | null;
   units: OrderUnitInput[];
   idempotencyKey: string;
+  /** The acting station: the add-on prints there when it is a Mostrador station. */
+  stationId: number | null;
 };
 export type AddOrderAddonData = { addonId: number; seq: number; status: AddonStatus; subtotal: number; menuChanged: boolean };
 
@@ -215,6 +229,7 @@ export async function addOrderAddon(db: Db, raw: AddOrderAddonInput): Promise<Or
         units,
         subtotal,
         seq,
+        actingStationId: raw.stationId,
         persist: async () => {
           const [row] = await tx
             .insert(s.orderAddons)
@@ -234,7 +249,7 @@ export async function addOrderAddon(db: Db, raw: AddOrderAddonInput): Promise<Or
 
 // ---------------------------------------------------------------- confirmAddon
 
-export type ConfirmAddonInput = { addonId: number; userId: number; sector: Sector | null; paymentVerified: boolean };
+export type ConfirmAddonInput = { addonId: number; userId: number; sector: Sector | null; paymentVerified: boolean; stationId: number | null };
 export type ConfirmAddonData = { addonId: number; seq: number; menuChanged: boolean };
 
 export async function confirmAddon(db: Db, raw: ConfirmAddonInput): Promise<OrderResult<ConfirmAddonData> | OutOfStockFailure> {
@@ -278,6 +293,7 @@ export async function confirmAddon(db: Db, raw: ConfirmAddonInput): Promise<Orde
         units: stored.data,
         subtotal: addon.subtotal,
         seq: addon.seq,
+        actingStationId: raw.stationId,
         persist: async () => {
           await tx
             .update(s.orderAddons)
