@@ -139,9 +139,9 @@ test.describe("approve", () => {
     const station = await findStation("Mostrador 1");
     const cashier = await findUser("cajera");
     const jobs = await printJobsOf(o.id);
-    expect(jobs.map((j) => j.type)).toEqual(["kitchen", "customer"]); // kitchen comanda first; takeaway has no delivery ticket
+    expect(jobs.map((j) => j.type)).toEqual(["customer"]); // only the customer ticket: it goes through the kitchen, then into the bag
     expect(jobs.every((j) => j.stationId === station.id && j.status === "pending")).toBe(true);
-    const ticket = JSON.stringify(jobs[1].payload);
+    const ticket = JSON.stringify(jobs[0].payload);
     expect(ticket).toContain('{"type":"logo"}');
     expect(ticket).toContain("Sin cheddar");
     expect(ticket).toContain("+ Dips de cheddar");
@@ -209,7 +209,7 @@ test.describe("approve", () => {
 
     expect(actions).toHaveLength(2); // one Server Action POST per order
     for (const o of [a, b]) {
-      expect(await printJobsOf(o.id)).toHaveLength(2); // kitchen + customer tickets, once
+      expect(await printJobsOf(o.id)).toHaveLength(1); // the customer ticket, once
       expect((await eventsOf(o.id)).filter((e) => e.toStatus === "en_preparacion")).toHaveLength(1);
     }
     await expect(page.getByTestId("card-conflict")).toHaveCount(0);
@@ -238,7 +238,7 @@ test.describe("approve", () => {
       await expect(b.page.getByText("Application error")).toHaveCount(0);
 
       const jobs = await printJobsOf(o.id);
-      expect(jobs).toHaveLength(2); // kitchen + customer tickets, once (not once per terminal)
+      expect(jobs).toHaveLength(1); // the customer ticket, once (not once per terminal)
       expect(new Set(jobs.map((j) => j.stationId)).size).toBe(1);
       expect((await eventsOf(o.id)).filter((e) => e.toStatus === "en_preparacion")).toHaveLength(1);
 
@@ -331,7 +331,7 @@ test.describe("failed prints", () => {
       await expect(alert).toHaveCount(0);
 
       const jobs = await printJobsOf(o.id);
-      expect(jobs).toHaveLength(3); // kitchen + customer from the approval, then the reprint
+      expect(jobs).toHaveLength(2); // the customer ticket from the approval, then the reprint
       const reprint = jobs.at(-1)!;
       expect(reprint).toMatchObject({ type: "customer", status: "pending", stationId: station.id, attempts: 0 });
       await expect(page.getByTestId("printer-indicator")).not.toContainText("fallida");
@@ -350,19 +350,25 @@ test.describe("failed prints", () => {
     }
   });
 
-  test("a failed kitchen comanda is reprinted by the red alert on its own; with both failed, kitchen first and the customer ticket after", async ({ page }) => {
+  test("a failed kitchen reprint is reprinted by the red alert on its own; with both failed, kitchen first and the customer ticket after", async ({ page }) => {
     await parkPendingOrders();
     const o = await placeRetiroOrder({ paymentMethod: "cash" });
     await openRetiro(page);
     await approveFromUi(page, o.number);
-    const [kitchenJob, customerJob] = await printJobsOf(o.id);
+    const [customerJob] = await printJobsOf(o.id);
+    // The approval prints no comanda; a kitchen ticket only exists as an explicit reprint from Recientes.
+    const row = recentRow(page, o.number);
+    await row.getByRole("button", { name: `Reimprimir pedido #${o.number}` }).click();
+    await row.getByRole("group", { name: "Qué reimprimir" }).getByRole("button", { name: "Ticket cocina" }).click();
+    await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["customer", "kitchen"]);
+    const kitchenJob = (await printJobsOf(o.id)).at(-1)!;
     try {
       await failPrintJob(kitchenJob.id, "Sin papel");
       const alert = page.getByTestId("failed-print-alert");
       await expect(alert.getByTestId("failed-print")).toContainText("Ticket cocina: Sin papel");
       await alert.getByRole("button", { name: `Reimprimir pedido #${o.number}` }).click();
       await expect(alert).toHaveCount(0);
-      expect((await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "kitchen"]); // only the comanda
+      expect((await printJobsOf(o.id)).map((j) => j.type)).toEqual(["customer", "kitchen", "kitchen"]); // only the comanda
 
       const again = (await printJobsOf(o.id)).at(-1)!;
       await failPrintJob(again.id, "Sin papel");
@@ -370,7 +376,7 @@ test.describe("failed prints", () => {
       await expect(alert.getByTestId("failed-print")).toContainText("Ticket cocina");
       await alert.getByRole("button", { name: `Reimprimir pedido #${o.number}` }).click();
       await expect(alert).toHaveCount(0);
-      expect((await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "kitchen", "kitchen", "customer"]);
+      expect((await printJobsOf(o.id)).map((j) => j.type)).toEqual(["customer", "kitchen", "kitchen", "kitchen", "customer"]);
     } finally {
       await markJobsDone(o.id);
     }
@@ -388,14 +394,14 @@ test.describe("failed prints", () => {
     await expect(menu.getByRole("button")).toHaveText(["Ticket cliente", "Ticket cocina"]); // no delivery ticket, no "both"
     await menu.getByRole("button", { name: "Ticket cliente" }).click();
     await expect(row.getByRole("status")).toContainText("Enviado a imprimir (ticket cliente)");
-    await expect.poll(async () => (await printJobsOf(o.id)).length).toBe(3);
+    await expect.poll(async () => (await printJobsOf(o.id)).length).toBe(2);
     expect((await printJobsOf(o.id)).at(-1)).toMatchObject({ type: "customer", status: "pending" });
 
     // The kitchen comanda is its own, explicit reprint.
     await row.getByRole("button", { name: `Reimprimir pedido #${o.number}` }).click();
     await menu.getByRole("button", { name: "Ticket cocina" }).click();
     await expect(row.getByRole("status")).toContainText("Enviado a imprimir (ticket cocina)");
-    await expect.poll(async () => (await printJobsOf(o.id)).length).toBe(4);
+    await expect.poll(async () => (await printJobsOf(o.id)).length).toBe(3);
     expect((await printJobsOf(o.id)).at(-1)).toMatchObject({ type: "kitchen", status: "pending" });
   });
 });

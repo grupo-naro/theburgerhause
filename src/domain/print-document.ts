@@ -127,7 +127,7 @@ export function renderAdditionalTicket(order: PrintableOrder, addon: { seq: numb
 }
 
 /**
- * Kitchen comanda: number, service type (+ llamador), time and every physical unit with its kitchen labels and note. Printed first on every station.
+ * Kitchen comanda: number, service type (+ llamador), time and every physical unit with its kitchen labels and note. Only on an explicit reprint ("Ticket cocina"); approvals and counter sales print the customer ticket, which goes through the kitchen.
  */
 export function renderKitchenTicket(order: PrintableOrder): PrintDocument {
   const items = kitchenItemBlocks(order, { markAddons: true });

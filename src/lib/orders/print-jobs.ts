@@ -59,7 +59,7 @@ export async function enqueuePrintJobs(
 ): Promise<number[]> {
   const { orderId, stationId, kinds, printable } = args;
   await assertPrinterStation(tx, stationId);
-  // Fixed order (kitchen first, then the customer ticket, then delivery; the agent prints by job id) whatever order the caller listed them in.
+  // Fixed order (kitchen — only on an explicit reprint — then the customer ticket, then delivery; the agent prints by job id) whatever order the caller listed them in.
   const rows: { type: PrintKind; payload: unknown }[] = [];
   if (kinds.includes("kitchen")) rows.push({ type: "kitchen", payload: renderKitchenTicket(printable) });
   if (kinds.includes("customer")) rows.push({ type: "customer", payload: renderCustomerTicket(printable) });

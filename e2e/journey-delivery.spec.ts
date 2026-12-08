@@ -134,36 +134,23 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       await shot(cashier, "journey-1-delivery-approved");
     });
 
-    await test.step("the real agent of Mostrador 1 prints the kitchen comanda, the customer ticket with logo and thanks and the delivery ticket (ESC/POS bytes), in that order, and nothing is queued for Delivery", async () => {
-      await expect.poll(() => printedFiles(agent.outDir).length, { timeout: 15_000 }).toBe(3);
-      const [kitchenJob, customerJob, deliveryJob] = await printJobsOf(orderId);
-      expect([kitchenJob.type, customerJob.type, deliveryJob.type]).toEqual(["kitchen", "customer", "delivery"]);
+    await test.step("the real agent of Mostrador 1 prints the customer ticket with logo and thanks (it goes through the kitchen) and then the delivery ticket (ESC/POS bytes), in that order, no kitchen comanda, and nothing is queued for Delivery", async () => {
+      await expect.poll(() => printedFiles(agent.outDir).length, { timeout: 15_000 }).toBe(2);
+      const jobs = await printJobsOf(orderId);
+      expect(jobs.map((j) => j.type)).toEqual(["customer", "delivery"]);
+      const [customerJob, deliveryJob] = jobs;
       const station = await findStation(STATION);
-      expect([kitchenJob.stationId, customerJob.stationId, deliveryJob.stationId]).toEqual([station.id, station.id, station.id]);
-      expect(kitchenJob.id).toBeLessThan(customerJob.id);
+      expect([customerJob.stationId, deliveryJob.stationId]).toEqual([station.id, station.id]);
       expect(customerJob.id).toBeLessThan(deliveryJob.id);
       const deliveryStation = await findStation(DELIVERY_STATION);
       expect(await db().select().from(s.printJobs).where(and(eq(s.printJobs.stationId, deliveryStation.id), eq(s.printJobs.orderId, orderId)))).toHaveLength(0);
       const delivery = readPrinted(agent.outDir, deliveryJob.id);
       const customer = readPrinted(agent.outDir, customerJob.id);
-      const kitchen = readPrinted(agent.outDir, kitchenJob.id);
-      for (const bytes of [kitchen, delivery, customer]) {
+      for (const bytes of [delivery, customer]) {
         expect(bytes.subarray(0, 5).toString("hex")).toBe(INIT_HEX);
         expect(bytes.toString("hex").endsWith(CUT_HEX)).toBe(true);
       }
       const money = (n: number) => formatARS(n).replace(/ /g, " "); // the printer has no nbsp
-
-      // Kitchen comanda: number, service type, every unit numbered with its kitchen labels, no prices, no logo.
-      const k = latin1(kitchen);
-      expect(kitchen.includes(GS_V_0)).toBe(false);
-      expect(k).toContain(`PEDIDO #${orderNumber}`);
-      expect(k).toContain("DELIVERY");
-      expect(k).toContain("1) RANCHITA SIMPLE");
-      expect(k).toContain("2) RANCHITA SIMPLE");
-      expect(k).toContain("3) MELT SIMPLE");
-      expect(k).toContain("SIN CHEDDAR");
-      expect(k).not.toContain("TOTAL");
-      expect(k).not.toContain("GRACIAS");
 
       // Delivery (dispatch) ticket: the one that travels with the cadet. No logo, no thanks, no kitchen layout.
       const d = latin1(delivery);
@@ -178,7 +165,7 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       expect(d).toContain("Pago: Transferencia (pagado)");
       expect(d).toContain(`TOTAL: ${money(expectedTotal)}`);
       expect(d).not.toContain("GRACIAS");
-      expect(d).not.toContain("1) RANCHITA SIMPLE"); // the kitchen comanda layout is gone
+      expect(d).not.toContain("1) RANCHITA SIMPLE"); // no kitchen comanda layout
       // each unit with its modification right under it, customer-facing names
       const u1 = d.indexOf("Ranchita simple");
       const u2 = d.indexOf("Ranchita simple", u1 + 1);
@@ -198,6 +185,8 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       expect(t).toContain("THE BURGER HOUSE 828");
       expect(t).toContain(`Cliente: ${name}`);
       expect(t).toContain(address);
+      expect(t).toContain(`PEDIDO #${orderNumber}`); // the kitchen reads this ticket: number and every unit with its modification
+      expect(t).toContain("Sin cheddar");
       expect(t).toContain("Pago: Transferencia (pagado)");
       expect(t).toContain(`TOTAL: ${money(expectedTotal)}`);
       expect(t.lastIndexOf("GRACIAS POR TU COMPRA")).toBeGreaterThan(t.lastIndexOf("Pago:"));
@@ -276,15 +265,15 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
         expect(await orderById(e.id)).toMatchObject({ status: "entregado", paymentStatus: "paid", approvedBy: cajera.id, stationId: station.id, cadetId: cadet.id });
       }
 
-      // print jobs: 3 per approved order (kitchen, customer, delivery), all printed once by the real agent
+      // print jobs: 2 per approved order (customer, delivery), all printed once by the real agent
       const ids = [orderId, ...extra.map((e) => e.id)];
       await expect
         .poll(async () => {
           const rows = await db().select().from(s.printJobs).where(inArray(s.printJobs.orderId, ids));
-          return rows.length === 9 && rows.every((j) => j.status === "done" && j.attempts === 1);
+          return rows.length === 6 && rows.every((j) => j.status === "done" && j.attempts === 1);
         }, { timeout: 20_000 })
         .toBe(true);
-      for (const id of ids) expect((await printJobsOf(id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery"]);
+      for (const id of ids) expect((await printJobsOf(id)).map((j) => j.type)).toEqual(["customer", "delivery"]);
       // nothing was ever queued for the Delivery station by any order of the journey (the two ready extras included)
       const deliveryStation = await findStation(DELIVERY_STATION);
       expect(await db().select().from(s.printJobs).where(and(eq(s.printJobs.stationId, deliveryStation.id), inArray(s.printJobs.orderId, ids)))).toHaveLength(0);

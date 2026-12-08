@@ -80,7 +80,7 @@ test.afterAll(() => resetStationAgentState(STATION));
 test.describe("real agent, cashier flows", () => {
   test.use({ storageState: authFile("cajera") });
 
-  test("approving an order prints the kitchen comanda and then the customer ticket (logo first, thanks last) through the real agent; chips turn ok live", async ({ page, baseURL }) => {
+  test("approving an order prints ONE ticket, the customer's (logo first, thanks last; it goes through the kitchen), through the real agent; chips turn ok live", async ({ page, baseURL }) => {
     await settleStationJobs(STATION);
     await parkPendingOrders();
     const token = await freshStationToken(STATION);
@@ -91,17 +91,11 @@ test.describe("real agent, cashier flows", () => {
     await expect(page.getByTestId("printer-indicator")).toBeVisible();
 
     await approveFromUi(page, o.number);
-    await expect.poll(() => files(a.outDir).length, { timeout: 10_000 }).toBe(2);
+    await expect.poll(() => files(a.outDir).length, { timeout: 10_000 }).toBe(1);
 
     const jobs = await printJobsOf(o.id);
-    expect(jobs.map((j) => j.type)).toEqual(["kitchen", "customer"]); // takeaway at Mostrador: kitchen comanda first, then the customer ticket
-    const [kitchenJob, ticketJob] = jobs;
-    const kitchen = latin(readJob(a.outDir, kitchenJob.id));
-    expect(kitchen).toContain(`PEDIDO #${o.number}`);
-    expect(kitchen).toContain("RETIRO");
-    expect(kitchen).toContain("1) ");
-    expect(kitchen).toContain("SIN CHEDDAR");
-    expect(kitchen).not.toContain("TOTAL");
+    expect(jobs.map((j) => j.type)).toEqual(["customer"]); // takeaway at Mostrador: only the customer ticket
+    const [ticketJob] = jobs;
     const ticket = readJob(a.outDir, ticketJob.id);
     expect(ticket.subarray(0, 5).toString("hex")).toBe("1b401b7413"); // ESC @, code page cp858
     expect(ticket.subarray(5, 8).toString("hex")).toBe("1b6101"); // centered, nothing printed before the logo
@@ -112,7 +106,7 @@ test.describe("real agent, cashier flows", () => {
     expect(t).toContain(`PEDIDO #${o.number}`);
     expect(t).toContain("Sin cheddar");
     expect(t).toContain("+ Dips de cheddar");
-    expect(t).not.toContain("1) RANCHITA SIMPLE"); // the numbered unit list is the kitchen comanda only
+    expect(t).not.toContain("1) RANCHITA SIMPLE"); // customer layout, not the kitchen comanda's numbered units
     expect(t).toMatch(/TOTAL: \$ [\d.]+/);
 
     const row = recentRow(page, o.number);
@@ -123,7 +117,7 @@ test.describe("real agent, cashier flows", () => {
     expect(fs.existsSync(path.join(a.outDir, `job-${ticketJob.id}-2.bin`))).toBe(false); // printed exactly once
   });
 
-  test("offline: jobs wait as pending; when the agent starts it prints exactly 2 files (kitchen + customer), once", async ({ page, baseURL }) => {
+  test("offline: jobs wait as pending; when the agent starts it prints exactly 1 file (the customer ticket), once", async ({ page, baseURL }) => {
     await settleStationJobs(STATION);
     await parkPendingOrders();
     const token = await freshStationToken(STATION);
@@ -131,17 +125,16 @@ test.describe("real agent, cashier flows", () => {
     await openRetiro(page);
     await approveFromUi(page, o.number);
     expect((await printJobsOf(o.id)).map((j) => [j.type, j.status, j.attempts])).toEqual([
-      ["kitchen", "pending", 0],
       ["customer", "pending", 0],
     ]);
     await expect(recentRow(page, o.number).getByTestId("print-chip")).not.toHaveText("Impresión: ok");
 
     const a = launch(baseURL!, token);
-    await expect.poll(() => files(a.outDir).length, { timeout: 10_000 }).toBe(2);
+    await expect.poll(() => files(a.outDir).length, { timeout: 10_000 }).toBe(1);
     await expect(recentRow(page, o.number).getByTestId("print-chip")).toHaveText("Impresión: ok");
     // a graceful stop flushes everything; nothing else was printed meanwhile
     await a.agent.stop();
-    expect(files(a.outDir)).toHaveLength(2);
+    expect(files(a.outDir)).toHaveLength(1);
     expect((await printJobsOf(o.id)).every((j) => j.status === "done" && j.attempts === 1)).toBe(true);
     expect(a.agent.status().pendingAcks).toBe(0);
   });
@@ -155,7 +148,7 @@ test.describe("real agent, cashier flows", () => {
     const first = launch(baseURL!, token);
     await first.log.waitFor("Agente conectado");
     await approveFromUi(page, o.number);
-    await expect.poll(() => files(first.outDir).length, { timeout: 10_000 }).toBe(2);
+    await expect.poll(() => files(first.outDir).length, { timeout: 10_000 }).toBe(1);
     await expect.poll(async () => (await printJobsOf(o.id)).every((j) => j.status === "done"), { timeout: 10_000 }).toBe(true);
     await first.agent.stop();
 
@@ -164,8 +157,8 @@ test.describe("real agent, cashier flows", () => {
     const second = launch(baseURL!, token, { dataDir: first.dataDir, outDir: first.outDir });
     await second.log.waitFor("Trabajo repetido");
     await expect.poll(async () => (await printJobsOf(o.id)).every((j) => j.status === "done"), { timeout: 10_000 }).toBe(true);
-    await expect.poll(() => second.log.count("Trabajo repetido"), { timeout: 10_000 }).toBe(2); // one per job
-    expect(files(first.outDir)).toHaveLength(2); // nothing printed again
+    await expect.poll(() => second.log.count("Trabajo repetido"), { timeout: 10_000 }).toBe(1); // one per job (the customer ticket)
+    expect(files(first.outDir)).toHaveLength(1); // nothing printed again
     expect(second.log.has("Trabajo impreso")).toBe(false);
   });
 
@@ -182,7 +175,7 @@ test.describe("real agent, cashier flows", () => {
     const o = await placeRetiroOrder({ paymentMethod: "cash" });
     await openRetiro(page);
     await approveFromUi(page, o.number);
-    await expect.poll(() => files(second.outDir).length, { timeout: 10_000 }).toBe(2);
+    await expect.poll(() => files(second.outDir).length, { timeout: 10_000 }).toBe(1);
     expect(files(first.outDir)).toHaveLength(0);
   });
 });

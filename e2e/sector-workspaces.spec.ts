@@ -95,8 +95,8 @@ test.describe("distribution by order type", () => {
       const mostradorStation = await findStation("Mostrador 1");
       const dJobs = await printJobsOf(d.id);
       const tJobs = await printJobsOf(t.id);
-      expect(dJobs.map((j) => j.type)).toEqual(["kitchen", "customer", "delivery"]); // kitchen + customer ticket + dispatch ticket
-      expect(tJobs.map((j) => j.type)).toEqual(["kitchen", "customer"]);
+      expect(dJobs.map((j) => j.type)).toEqual(["customer", "delivery"]); // customer ticket (goes through the kitchen) + dispatch ticket
+      expect(tJobs.map((j) => j.type)).toEqual(["customer"]);
       expect(dJobs.every((j) => j.stationId === mostradorStation.id)).toBe(true);
       expect(tJobs.every((j) => j.stationId === mostradorStation.id)).toBe(true);
       expect((await orderById(d.id)).stationId).toBe(mostradorStation.id);

@@ -118,15 +118,14 @@ test("cash sale: disabled reasons in sequence, change, charge, DB rows, two tick
       ["Melt simple", melt],
     ]);
     const jobs = await jobsOf(order.id);
-    expect(jobs.map((j) => [j.type, j.stationId])).toEqual([["kitchen", station.id], ["customer", station.id]]); // kitchen comanda first, then the customer ticket
+    expect(jobs.map((j) => [j.type, j.stationId])).toEqual([["customer", station.id]]); // only the customer ticket: it goes through the kitchen
 
     // The agent receives it and acks: the overlay goes from "Imprimiendo…" to "Impreso ✓".
     await expect(page.getByTestId("print-status")).toHaveAttribute("data-status", "printing");
-    const got = await agent.jobs(2, 5000);
-    expect(got.map((j) => j.type)).toEqual(["kitchen", "customer"]);
-    expect(JSON.stringify(got[0].document)).toContain("MOSTRADOR");
-    expect(JSON.stringify(got[1].document)).toContain('{"type":"logo"}');
-    expect(JSON.stringify(got[1].document)).toContain("GRACIAS POR TU COMPRA");
+    const got = await agent.jobs(1, 5000);
+    expect(got.map((j) => j.type)).toEqual(["customer"]);
+    expect(JSON.stringify(got[0].document)).toContain('{"type":"logo"}');
+    expect(JSON.stringify(got[0].document)).toContain("GRACIAS POR TU COMPRA");
     for (const j of got) expect((await agent.ack(j.id, "done")).status).toBe(200);
     await expect(page.getByTestId("print-status")).toHaveAttribute("data-status", "done", { timeout: 15_000 });
     await expect(page.getByTestId("print-status")).toContainText("Impreso");
@@ -166,13 +165,10 @@ test("transfer sale is paid at once: ticket says 'Pago: Transferencia (pagado)' 
     await expect(page.getByTestId("confirm-payment")).toHaveText("Transferencia");
     const order = await latestCounterOrder();
     expect(order).toMatchObject({ paymentMethod: "transfer", paymentStatus: "paid", pagerNumber: 8, status: "en_preparacion", total: melt, customerName: null });
-    const [kitchen, ticket] = await agent.jobs(2, 5000);
-    expect(kitchen.type).toBe("kitchen");
-    expect(JSON.stringify(kitchen.document)).toContain("LLAMADOR 8");
+    const [ticket] = await agent.jobs(1, 5000);
     expect(ticket.type).toBe("customer");
     expect(JSON.stringify(ticket.document)).toContain("Pago: Transferencia (pagado)");
     expect(JSON.stringify(ticket.document)).toContain("LLAMADOR 8");
-    await agent.ack(kitchen.id, "done");
     await agent.ack(ticket.id, "done");
   } finally {
     await agent.stop();
@@ -248,7 +244,7 @@ test("double submit: two Ctrl+Enter in the same tick and a double click create O
   await expect(overlay(page)).toBeVisible();
   expect(await counterOrderCount()).toBe(before + 1);
   const first = await latestCounterOrder();
-  expect((await jobsOf(first.id)).map((j) => j.type)).toEqual(["kitchen", "customer"]);
+  expect((await jobsOf(first.id)).map((j) => j.type)).toEqual(["customer"]);
   await page.getByTestId("new-sale").click();
 
   await tileMain(page, "Ranchita simple").click();
@@ -258,7 +254,7 @@ test("double submit: two Ctrl+Enter in the same tick and a double click create O
   expect(await counterOrderCount()).toBe(before + 2);
   const second = await latestCounterOrder();
   expect(second.id).not.toBe(first.id);
-  expect((await jobsOf(second.id)).map((j) => j.type)).toEqual(["kitchen", "customer"]);
+  expect((await jobsOf(second.id)).map((j) => j.type)).toEqual(["customer"]);
 });
 
 test("stale item: a product deactivated while in the ticket is named, removed, nothing is charged; the rest can be charged", async ({ page }) => {
@@ -360,7 +356,7 @@ test("print status with a frozen clock: no agent -> 'waiting' after 30 s, a fail
   const order = await latestCounterOrder();
   const status = page.getByTestId("print-status");
   await expect(status).toHaveAttribute("data-status", "printing");
-  expect(await jobsOf(order.id)).toHaveLength(2); // kitchen + customer
+  expect(await jobsOf(order.id)).toHaveLength(1); // the customer ticket only
 
   // Nobody confirms: each 2 s tick keeps it "printing", the 30 s budget ends in "waiting".
   await expect(async () => {
@@ -372,9 +368,9 @@ test("print status with a frozen clock: no agent -> 'waiting' after 30 s, a fail
   await expect(reprint).toBeVisible();
   await reprint.click();
   await expect(status).toHaveAttribute("data-status", "printing");
-  // Nothing was confirmed, so both the kitchen comanda and the customer ticket are reprinted (kitchen first).
-  await expect(async () => expect(await jobsOf(order.id)).toHaveLength(4)).toPass();
-  expect((await jobsOf(order.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "kitchen", "customer"]);
+  // Nothing was confirmed, so the customer ticket is reprinted (no kitchen comanda: the sale never had one).
+  await expect(async () => expect(await jobsOf(order.id)).toHaveLength(2)).toPass();
+  expect((await jobsOf(order.id)).map((j) => j.type)).toEqual(["customer", "customer"]);
 
   // The newest customer-ticket job fails for good: the status turns failed and the button reprints again.
   const jobs = await jobsOf(order.id);
@@ -387,8 +383,8 @@ test("print status with a frozen clock: no agent -> 'waiting' after 30 s, a fail
   await expect(status).toContainText("Falló la impresión");
   await page.getByTestId("reprint").click();
   await expect(status).toHaveAttribute("data-status", "printing");
-  await expect(async () => expect(await jobsOf(order.id)).toHaveLength(5)).toPass();
-  expect((await jobsOf(order.id)).at(-1)!.type).toBe("customer"); // only the failed kind, never the comanda again
+  await expect(async () => expect(await jobsOf(order.id)).toHaveLength(3)).toPass();
+  expect((await jobsOf(order.id)).map((j) => j.type)).toEqual(["customer", "customer", "customer"]); // only the failed kind, never a comanda
 });
 
 /** Sells one Ranchita and returns its order with the status line, on a frozen clock. */
@@ -411,32 +407,19 @@ const untilStatus = (page: Page, status: import("@playwright/test").Locator, val
 const confirmQueued = (orderId: number) =>
   db().update(s.printJobs).set({ status: "done", printedAt: new Date() }).where(and(eq(s.printJobs.orderId, orderId), eq(s.printJobs.status, "pending")));
 
-test("POS overlay: a failed KITCHEN job is recovered by Reimprimir (exactly the kitchen comanda is requeued, the failure clears)", async ({ page }) => {
+test("POS overlay: the sale's only ticket (the customer's) fails: Reimprimir requeues exactly it and the failure clears", async ({ page }) => {
   test.setTimeout(90_000);
   const { order, status } = await frozenSale(page, "15");
-  const [kitchen] = await jobsOf(order.id);
-  expect(kitchen.type).toBe("kitchen");
-  await failPrintJob(kitchen.id, "Sin papel");
+  const [ticket] = await jobsOf(order.id);
+  expect(ticket.type).toBe("customer");
+  await failPrintJob(ticket.id, "Sin papel");
   await untilStatus(page, status, "failed");
   await page.getByTestId("reprint").click();
   await expect(status).toHaveAttribute("data-status", "printing");
-  await expect(async () => expect(await jobsOf(order.id)).toHaveLength(3)).toPass();
-  expect((await jobsOf(order.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "kitchen"]); // no extra customer ticket
+  await expect(async () => expect(await jobsOf(order.id)).toHaveLength(2)).toPass();
+  expect((await jobsOf(order.id)).map((j) => j.type)).toEqual(["customer", "customer"]); // no kitchen comanda
   await confirmQueued(order.id);
-  await untilStatus(page, status, "done"); // the kitchen failure no longer counts
-});
-
-test("POS overlay: when kitchen AND customer failed, Reimprimir requeues both, kitchen first", async ({ page }) => {
-  test.setTimeout(90_000);
-  const { order, status } = await frozenSale(page, "16");
-  for (const j of await jobsOf(order.id)) await failPrintJob(j.id, "Sin papel");
-  await untilStatus(page, status, "failed");
-  await page.getByTestId("reprint").click();
-  await expect(status).toHaveAttribute("data-status", "printing");
-  await expect(async () => expect(await jobsOf(order.id)).toHaveLength(4)).toPass();
-  expect((await jobsOf(order.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "kitchen", "customer"]);
-  await confirmQueued(order.id);
-  await untilStatus(page, status, "done");
+  await untilStatus(page, status, "done"); // the failure no longer counts
 });
 
 test("network error on charge: ticket intact, retry reuses the SAME key (one order); an edited ticket gets a NEW key", async ({ page }) => {

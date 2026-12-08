@@ -9,8 +9,8 @@ import { DELIVERY_STATION_NO_PRINT_MESSAGE, defaultPrintKinds } from "./print-ki
 import { failure, isId, transitionOrder, UNEXPECTED_MESSAGE, type OrderResult } from "./transition";
 
 /**
- * Cashier approval: pendiente_aprobacion -> en_preparacion, payment rule, and the two print
- * jobs for the approving station (kitchen + customer ticket, plus the delivery ticket for web delivery orders; approving is the counter's task), all in ONE transaction.
+ * Cashier approval: pendiente_aprobacion -> en_preparacion, payment rule, and the print
+ * jobs for the approving station (the customer ticket, which goes through the kitchen, plus the delivery ticket for web delivery orders; approving is the counter's task), all in ONE transaction.
  * No next/* imports.
  */
 

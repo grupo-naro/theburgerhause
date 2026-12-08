@@ -190,8 +190,8 @@ async function boardChecks(
   }
   await expect(row).toBeVisible();
   const jobs = await printJobsOf(o.longOne.id);
-  // Mostrador station: kitchen + customer.
-  expect(jobs.map((j) => j.type)).toEqual(["kitchen", "customer"]);
+  // Mostrador station: only the customer ticket (it goes through the kitchen).
+  expect(jobs.map((j) => j.type)).toEqual(["customer"]);
   try {
     await failPrintJob(jobs.find((j) => j.type === "customer")!.id, "La impresora no responde (sin papel o desconectada)");
     await expect(page.getByTestId("failed-print-alert")).toBeVisible();
@@ -245,23 +245,23 @@ test.describe("cashier reprint of a delivery order", () => {
     const row = recentRow(page, o.number);
     await expect(row).toBeVisible();
     try {
-      // The cashier approves delivery orders: all three tickets print at her station.
-      expect((await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery"]);
+      // The cashier approves delivery orders: customer + delivery print at her station.
+      expect((await printJobsOf(o.id)).map((j) => j.type)).toEqual(["customer", "delivery"]);
       const open = () => row.getByRole("button", { name: `Reimprimir pedido #${o.number}` }).click();
       await open();
       const menu = row.getByRole("group", { name: "Qué reimprimir" });
       await expect(menu.getByRole("button")).toHaveText(["Ticket cliente", "Ticket delivery", "Cliente + delivery", "Ticket cocina"]);
       await menu.getByRole("button", { name: "Ticket delivery" }).click();
-      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery", "delivery"]);
+      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["customer", "delivery", "delivery"]);
       await open();
       await menu.getByRole("button", { name: "Ticket cliente" }).click();
-      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery", "delivery", "customer"]);
+      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["customer", "delivery", "delivery", "customer"]);
       await open();
       await menu.getByRole("button", { name: "Cliente + delivery" }).click(); // "both" = customer + delivery, NOT the kitchen comanda
-      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery", "delivery", "customer", "customer", "delivery"]);
+      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["customer", "delivery", "delivery", "customer", "customer", "delivery"]);
       await open();
       await menu.getByRole("button", { name: "Ticket cocina" }).click();
-      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery", "delivery", "customer", "customer", "delivery", "kitchen"]);
+      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["customer", "delivery", "delivery", "customer", "customer", "delivery", "kitchen"]);
     } finally {
       await markJobsDone(o.id);
     }
