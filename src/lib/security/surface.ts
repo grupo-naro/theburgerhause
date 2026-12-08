@@ -212,6 +212,11 @@ export const SURFACE: Record<string, Entry> = {
     tests: ["e2e/store-tracking.spec.ts"],
   },
   ["page:src/app/(staff)/login/page.tsx"]: { access: "public", note: "Login form.", tests: ["e2e/auth.spec.ts"] },
+  ["page:src/app/(staff)/desactivado/page.tsx"]: {
+    access: "public",
+    note: "Message for a DEACTIVATED user's live session (shows only their name; authorizes nothing). An active session is sent home, no session to /login.",
+    tests: ["e2e/admin-users.spec.ts", "src/lib/auth/guards.int.test.ts"],
+  },
   ["page:src/app/(staff)/estacion/page.tsx"]: { access: "staff", roles: STAFF3, note: "Station picker.", tests: ["e2e/sector-workspaces.spec.ts"] },
   ["page:src/app/(staff)/caja/page.tsx"]: { access: "staff", roles: STAFF3, note: "General view; staff are redirected to their workspace.", tests: ["e2e/caja.spec.ts"] },
   ["page:src/app/(staff)/despacho/page.tsx"]: { access: "staff", roles: STAFF3, note: "General dispatch view; staff are redirected.", tests: ["e2e/despacho-roles.spec.ts"] },

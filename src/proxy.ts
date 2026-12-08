@@ -28,6 +28,7 @@ export const config = {
     "/admin",
     "/admin/:path*",
     "/estacion",
+    "/desactivado",
     "/cocina",
     "/cocina/:path*",
     "/pantalla",

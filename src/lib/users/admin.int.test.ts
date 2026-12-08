@@ -110,22 +110,22 @@ describe("saveUser: edit", () => {
   it("reports a missing user", async () => {
     expect((await saveUser(db(), input({ id: 999, password: "" }), 1)).ok).toBe(false);
   });
-  it("deactivating through the edit form revokes sessions", async () => {
+  it("deactivating through the edit form keeps the sessions (they show the deactivated message)", async () => {
     const id = await create();
     await createSession(db(), { userId: id });
     expect((await saveUser(db(), input({ id, active: false, password: "" }), 99)).ok).toBe(true);
-    expect(await sessionCount(id)).toBe(0);
+    expect(await sessionCount(id)).toBe(1);
     expect((await row(id)).active).toBe(false);
   });
 });
 
 describe("setUserActive", () => {
-  it("deactivates, revokes the sessions and reactivates", async () => {
+  it("deactivates keeping the sessions, and reactivates", async () => {
     const id = await create();
     await createSession(db(), { userId: id });
     expect((await setUserActive(db(), id, false, 99)).ok).toBe(true);
     expect((await row(id)).active).toBe(false);
-    expect(await sessionCount(id)).toBe(0);
+    expect(await sessionCount(id)).toBe(1);
     expect((await setUserActive(db(), id, true, 99)).ok).toBe(true);
     expect((await row(id)).active).toBe(true);
   });

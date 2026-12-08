@@ -1,10 +1,13 @@
 import Image from "next/image";
 import { Suspense } from "react";
+import { redirectIfDeactivated } from "@/lib/auth/guards";
 import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Ingresar · The Burger House 828" };
 
 async function LoginFormWithNext({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
+  // A deactivated user's session (an action of theirs was refused and sent here) sees the message, not the form.
+  await redirectIfDeactivated();
   const { next } = await searchParams;
   // Untrusted: the action re-validates it with safeNextPath before redirecting.
   return <LoginForm next={typeof next === "string" ? next : ""} />;

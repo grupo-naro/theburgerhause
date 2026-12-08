@@ -121,13 +121,13 @@ describe("saveUserAction", () => {
 });
 
 describe("toggleUserActiveAction", () => {
-  it("deactivates, revokes sessions and invalidates once", async () => {
+  it("deactivates keeping the sessions and invalidates once", async () => {
     asAdmin(99);
     const id = await insertUser("cora");
     await createSession(testDb(), { userId: id });
     expect(await toggleUserActiveAction(prev, form({ id: String(id), value: "false" }))).toEqual({});
     expect(invalidateUsers).toHaveBeenCalledTimes(1);
-    expect((await testDb().select().from(s.sessions).where(eq(s.sessions.userId, id)))).toHaveLength(0);
+    expect((await testDb().select().from(s.sessions).where(eq(s.sessions.userId, id)))).toHaveLength(1);
   });
   it("an admin cannot deactivate themselves (session identity)", async () => {
     const a = await insertUser("adm1", "admin");

@@ -49,8 +49,8 @@ Una imagen publicitaria (ej. "EDICIÓN ESPECIAL HALLOWEEN") que se abre como ven
 ![Usuarios](img/admin-usuarios.png)
 
 Una cuenta por persona: **Nombre**, **Usuario** (3 a 40 caracteres, minúsculas), **Rol** (cajera / encargada de delivery / **cocina** / **encargado** / administrador) y
-**Contraseña** (mínimo 8). Desde la lista: **Desactivar** una cuenta (quien se va), **Cerrar sesiones de <usuario>**; al editar, **Nueva contraseña**
-(cierra sus sesiones). Siempre tiene que quedar al menos un administrador activo. La cajera solo puede elegir estaciones de Mostrador y la
+**Contraseña** (mínimo 8). Desde la lista: **Desactivar** una cuenta (por ejemplo, quien hoy no vino a trabajar, o quien se va), **Cerrar sesiones de <usuario>**; al editar, **Nueva contraseña**
+(cierra sus sesiones). **Desactivar no cierra la sesión**: sus pantallas muestran "Tu usuario se encuentra desactivado" y no puede hacer nada; si intenta entrar con su contraseña ve el mismo mensaje. Al tocar **Activar**, su pantalla vuelve sola a su panel (en menos de 10 segundos, con la misma estación). Para alguien que deja de trabajar en el local: **Desactivar** y además **Cerrar sesiones**. Siempre tiene que quedar al menos un administrador activo. La cajera solo puede elegir estaciones de Mostrador y la
 encargada solo de Delivery. El rol **Cocina** es el login del **televisor del mostrador**: no usa estación, entra directo a `/pantalla` (los números de pedido en preparación y listos), con sesión de 400 días, y no ve cobros ni ninguna otra pantalla (si abre otra URL, vuelve al televisor). Cómo dejarlo en modo kiosco: [Guía de cocina y del televisor](guia-cocina.md).
 
 #### Crear usuario Encargado

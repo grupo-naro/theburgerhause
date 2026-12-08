@@ -29,19 +29,23 @@ async function upgradeHash(db: Db, userId: number, stored: string, plain: string
   }
 }
 
-/** Null for unknown user, wrong password or inactive user (indistinguishable to callers). */
+/**
+ * Null for unknown user or wrong password (indistinguishable to callers). "INACTIVE" only for a deactivated user who
+ * typed the RIGHT password: they are told their account is off instead of a misleading "wrong password".
+ */
 export async function authenticate(
   db: Db,
   { username, password }: { username: string; password: string },
-): Promise<AuthUser | null> {
+): Promise<AuthUser | "INACTIVE" | null> {
   if (typeof username !== "string" || typeof password !== "string") return null;
   try {
     const [row] = await db
       .select()
       .from(users)
-      .where(and(sql`lower(${users.username}) = ${username.trim().toLowerCase()}`, eq(users.active, true)));
+      .where(sql`lower(${users.username}) = ${username.trim().toLowerCase()}`);
     const ok = await verifyPasswordUniformCost(password, row ? row.passwordHash : await getDummyHash());
     if (!row || !ok) return null;
+    if (!row.active) return "INACTIVE";
     await upgradeHash(db, row.id, row.passwordHash, password);
     return { id: row.id, name: row.name, username: row.username, role: row.role };
   } catch (err) {

@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { getDb } from "@/db/client";
 import type { AuthSession } from "@/lib/auth/roles";
-import { validateSessionToken } from "@/lib/auth/session-store";
+import { deactivatedSessionUser, validateSessionToken } from "@/lib/auth/session-store";
 
 export const SESSION_COOKIE = "bh_session";
 
@@ -37,4 +37,12 @@ export async function getSession(): Promise<AuthSession | null> {
   // prerendering, which rejects `new Date()`, and validate on the real request.
   await connection();
   return validateSessionToken(getDb(), token);
+}
+
+/** The deactivated user behind this browser's (unexpired) session, or null. Authorizes nothing. */
+export async function getDeactivatedSessionUser(): Promise<{ name: string } | null> {
+  const token = await getSessionToken();
+  if (!token) return null;
+  await connection();
+  return deactivatedSessionUser(getDb(), token);
 }

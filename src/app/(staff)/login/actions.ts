@@ -19,6 +19,7 @@ export type LoginState = { error: string | null };
 
 const GENERIC_ERROR = "Usuario o contraseña incorrectos";
 const RATE_LIMIT_ERROR = "Demasiados intentos. Probá de nuevo en unos minutos.";
+const DEACTIVATED_ERROR = "Tu usuario se encuentra desactivado. Pedile al administrador que lo active.";
 
 const credentials = z.object({
   username: z.string().trim().min(1).max(64),
@@ -39,6 +40,8 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     recordLoginFailure(ip, username);
     return { error: GENERIC_ERROR };
   }
+  // Right password, account switched off (e.g. a day off): say so, it is not a failed attempt.
+  if (user === "INACTIVE") return { error: DEACTIVATED_ERROR };
 
   const rawNext = formData.get("next");
   const next = typeof rawNext === "string" ? rawNext : null;

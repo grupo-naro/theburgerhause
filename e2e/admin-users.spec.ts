@@ -32,7 +32,7 @@ test("lists the users without any password data", async ({ page }) => {
   await shot(page, "admin-usuarios");
 });
 
-test("create a cashier who logs in and reaches her workspace; deactivating kills her session", async ({
+test("deactivating a cashier keeps her session but shows the deactivated message; reactivating lets her back in by itself", async ({
   page,
   browser,
   baseURL,
@@ -42,23 +42,42 @@ test("create a cashier who logs in and reaches her workspace; deactivating kills
   expect((await findUser(username)).role).toBe("cajera");
 
   const { context, page: userPage } = await loginInFreshContext(browser, baseURL, username, PASSWORD);
+  const other = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: test.info().project.use.extraHTTPHeaders });
   try {
+    // Day off: the admin deactivates her. Her session is NOT closed.
     await page.reload();
     await expect(row(page, username)).toContainText("Activo");
     await row(page, username).getByRole("button", { name: `Desactivar ${username}` }).click();
     await expect(row(page, username)).toContainText("Inactivo");
-    expect(await countActiveSessions((await findUser(username)).id)).toBe(0);
+    expect(await countActiveSessions((await findUser(username)).id)).toBe(1);
 
-    await userPage.goto("/caja");
-    await expect(userPage).toHaveURL(/\/login/);
+    // Her screen now shows the message instead of the panel (any staff screen leads there).
+    await userPage.goto("/mostrador/pedidos");
+    await expect(userPage).toHaveURL(/\/desactivado$/);
+    await expect(userPage.getByTestId("deactivated")).toContainText("Tu usuario se encuentra desactivado");
+    await expect(userPage.getByTestId("deactivated")).toContainText(`Cajera ${username}`);
+    await userPage.goto("/login");
+    await expect(userPage).toHaveURL(/\/desactivado$/);
 
-    // and she can no longer log in again
-    await userPage.getByLabel("Usuario", { exact: true }).fill(username);
-    await userPage.getByLabel("Contraseña").fill(PASSWORD);
-    await userPage.getByRole("button", { name: "Ingresar" }).click();
-    await expect(userPage.getByText("Usuario o contraseña incorrectos")).toBeVisible();
+    // Logging in on another device with the right password says the same; a wrong password stays generic.
+    const otherPage = await other.newPage();
+    await otherPage.goto("/login");
+    await otherPage.getByLabel("Usuario", { exact: true }).fill(username);
+    await otherPage.getByLabel("Contraseña").fill("wrong-password-1");
+    await otherPage.getByRole("button", { name: "Ingresar" }).click();
+    await expect(otherPage.getByText("Usuario o contraseña incorrectos")).toBeVisible();
+    await otherPage.getByLabel("Usuario", { exact: true }).fill(username); // the form resets after each attempt
+    await otherPage.getByLabel("Contraseña").fill(PASSWORD);
+    await otherPage.getByRole("button", { name: "Ingresar" }).click();
+    await expect(otherPage.getByText("Tu usuario se encuentra desactivado. Pedile al administrador que lo active.")).toBeVisible();
+
+    // She came to work: the admin turns her on and her open screen goes to her panel by itself (same station).
+    await row(page, username).getByRole("button", { name: `Activar ${username}` }).click();
+    await expect(row(page, username)).toContainText("Activo");
+    await expect(userPage).toHaveURL(/\/mostrador$/, { timeout: 20_000 });
+    await expect(userPage.getByTestId("station-name")).toHaveText("Estación: Mostrador 1");
   } finally {
-    await context.close();
+    await Promise.all([context.close(), other.close()]);
   }
 });
 

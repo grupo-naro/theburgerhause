@@ -122,7 +122,8 @@ export async function saveUser(db: Conn, input: unknown, actingUserId: number | 
           ...(passwordHash === undefined ? {} : { passwordHash }),
         })
         .where(eq(s.users.id, id));
-      if (passwordHash !== undefined || (target.active && !v.active)) await revokeUserSessions(tx, id);
+      // Deactivating keeps the sessions: those screens show "desactivado" and come back on reactivation.
+      if (passwordHash !== undefined) await revokeUserSessions(tx, id);
       return ok({ id });
     });
   } catch (e) {
@@ -151,8 +152,8 @@ export async function setUserActive(
       if (!target) return fail("El usuario no existe");
       const guard = stateChangeError(target, { role: target.role, active }, activeAdmins, actingUserId);
       if (guard) return fail(guard);
+      // Deactivating keeps the sessions: those screens show "desactivado" and come back on reactivation.
       await tx.update(s.users).set({ active }).where(eq(s.users.id, id));
-      if (!active) await revokeUserSessions(tx, id);
       return ok(null);
     });
   } catch {

@@ -47,9 +47,10 @@ describe("authenticate", () => {
     expect(verifyPasswordUniformCost).toHaveBeenCalledTimes(1);
   });
 
-  it("returns null for an inactive user even with the right password", async () => {
-    expect(await authenticate(db(), { username: "baja", password: "secret-pass" })).toBeNull();
-    expect(verifyPasswordUniformCost).toHaveBeenCalledTimes(1);
+  it("tells a deactivated user apart ONLY with the right password (wrong password stays null)", async () => {
+    expect(await authenticate(db(), { username: "baja", password: "secret-pass" })).toBe("INACTIVE");
+    expect(await authenticate(db(), { username: "baja", password: "wrong" })).toBeNull();
+    expect(verifyPasswordUniformCost).toHaveBeenCalledTimes(2);
   });
 
   it("never throws on odd input", async () => {

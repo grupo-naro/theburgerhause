@@ -105,6 +105,7 @@ Every page under `src/app/(admin)/admin/**` is guarded: the page (or, for the in
 | `src/app/(public)/checkout/page.tsx` | public | - | Checkout form. | `e2e/store-checkout.spec.ts` |
 | `src/app/(public)/pedido/[token]/page.tsx` | capability-token | - | Order tracking: no-store, no-referrer, noindex; an unknown token answers the same not-found. | `e2e/store-tracking.spec.ts` |
 | `src/app/(staff)/login/page.tsx` | public | - | Login form. | `e2e/auth.spec.ts` |
+| `src/app/(staff)/desactivado/page.tsx` | public | - | Message for a DEACTIVATED user's live session (shows only their name; authorizes nothing). An active session is sent home, no session to /login. | `e2e/admin-users.spec.ts`<br>`src/lib/auth/guards.int.test.ts` |
 | `src/app/(staff)/estacion/page.tsx` | staff | cajera, encargada_delivery, admin, encargado | Station picker. | `e2e/sector-workspaces.spec.ts` |
 | `src/app/(staff)/caja/page.tsx` | staff | cajera, encargada_delivery, admin, encargado | General view; staff are redirected to their workspace. | `e2e/caja.spec.ts` |
 | `src/app/(staff)/despacho/page.tsx` | staff | cajera, encargada_delivery, admin, encargado | General dispatch view; staff are redirected. | `e2e/despacho-roles.spec.ts` |

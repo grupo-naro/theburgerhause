@@ -88,6 +88,22 @@ export async function validateSessionToken(
   };
 }
 
+/**
+ * A live (unexpired) session whose user was DEACTIVATED: deactivation does not sign anyone out, their screens show
+ * "Tu usuario se encuentra desactivado" until the admin turns them on again. Authorizes NOTHING (validateSessionToken
+ * stays null for it); never slides the expiry (waiting is not activity). Null otherwise.
+ */
+export async function deactivatedSessionUser(db: Executor, token: string, now: Date = new Date()): Promise<{ name: string } | null> {
+  if (typeof token !== "string" || token.length === 0) return null;
+  const [row] = await db
+    .select({ expiresAt: sessions.expiresAt, name: users.name, active: users.active })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(eq(sessions.id, tokenId(token)));
+  if (!row || row.active || row.expiresAt.getTime() <= now.getTime()) return null;
+  return { name: row.name };
+}
+
 export async function setSessionStation(db: Executor, token: string, stationId: number | null): Promise<void> {
   await db.update(sessions).set({ stationId }).where(eq(sessions.id, tokenId(token)));
 }
@@ -96,7 +112,7 @@ export async function revokeSession(db: Executor, token: string): Promise<void> 
   await db.delete(sessions).where(eq(sessions.id, tokenId(token)));
 }
 
-/** Revokes every session of a user (e.g. on deactivation or password reset). */
+/** Revokes every session of a user (password reset, "Cerrar sesiones"). Deactivation keeps them. */
 export async function revokeUserSessions(db: Executor, userId: number): Promise<void> {
   await db.delete(sessions).where(eq(sessions.userId, userId));
 }

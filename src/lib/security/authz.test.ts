@@ -18,6 +18,8 @@ vi.mock("@/lib/auth/session", () => ({
   SESSION_COOKIE: "bh_session",
   getSession: vi.fn(async () => state.session),
   getSessionToken: vi.fn(async () => (state.session ? "token" : null)),
+  // No deactivated session in these scenarios: an anonymous caller is plain anonymous.
+  getDeactivatedSessionUser: vi.fn(async () => null),
   setSessionCookie: vi.fn(async () => {}),
   clearSessionCookie: vi.fn(async () => {}),
 }));

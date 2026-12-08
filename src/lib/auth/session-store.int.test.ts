@@ -13,6 +13,7 @@ import {
   revokeSession,
   revokeUserSessions,
   setSessionStation,
+  deactivatedSessionUser,
   validateSessionToken,
 } from "@/lib/auth/session-store";
 
@@ -109,6 +110,27 @@ describe("session-store", () => {
     const { token } = await createSession(db(), { userId: u.id, now: NOW });
     await db().update(s.users).set({ active: false }).where(eq(s.users.id, u.id));
     expect(await validateSessionToken(db(), token, at(1))).toBeNull();
+  });
+
+  it("deactivatedSessionUser: a live session of an inactive user names the user, and works again on reactivation", async () => {
+    const u = await makeUser({ name: "Ana Pérez" });
+    const { token } = await createSession(db(), { userId: u.id, now: NOW });
+    expect(await deactivatedSessionUser(db(), token, at(1))).toBeNull(); // active: not a deactivated session
+    await db().update(s.users).set({ active: false }).where(eq(s.users.id, u.id));
+    expect(await deactivatedSessionUser(db(), token, at(1))).toEqual({ name: "Ana Pérez" });
+    const before = await rowFor(token);
+    expect(await deactivatedSessionUser(db(), token, at(7))).toEqual({ name: "Ana Pérez" });
+    expect((await rowFor(token)).expiresAt).toEqual(before.expiresAt); // waiting does not slide the session
+    await db().update(s.users).set({ active: true }).where(eq(s.users.id, u.id));
+    expect(await validateSessionToken(db(), token, at(1))).not.toBeNull();
+  });
+
+  it("deactivatedSessionUser is null for unknown, garbage or expired sessions", async () => {
+    const u = await makeUser({ active: false });
+    const { token } = await createSession(db(), { userId: u.id, now: NOW });
+    expect(await deactivatedSessionUser(db(), token, at(13))).toBeNull();
+    expect(await deactivatedSessionUser(db(), "nope", at(1))).toBeNull();
+    expect(await deactivatedSessionUser(db(), "", at(1))).toBeNull();
   });
 
   it("setSessionStation updates the station", async () => {

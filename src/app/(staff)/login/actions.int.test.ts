@@ -4,6 +4,7 @@ vi.mock("next/headers", async () => (await import("@/test-support/next-mocks")).
 vi.mock("next/server", async () => (await import("@/test-support/next-mocks")).nextServerMock);
 vi.mock("next/navigation", async () => (await import("@/test-support/next-mocks")).nextNavigationMock);
 
+import { eq } from "drizzle-orm";
 import { closeDb } from "@/db/client";
 import * as s from "@/db/schema";
 import { resetDb, testDb } from "@/db/test-utils";
@@ -13,6 +14,7 @@ import { login } from "./actions";
 
 const GENERIC = "Usuario o contraseña incorrectos";
 const RATE = "Demasiados intentos. Probá de nuevo en unos minutos.";
+const DEACTIVATED = "Tu usuario se encuentra desactivado. Pedile al administrador que lo active.";
 const prev = { error: null };
 let fx: Awaited<ReturnType<typeof seedFixtures>>;
 
@@ -31,6 +33,14 @@ describe("login action", () => {
     expect(await login(prev, form({ username: "cora", password: "bad" }))).toEqual({ error: GENERIC });
     expect(await login(prev, form({ username: "ghost", password: "bad" }))).toEqual({ error: GENERIC });
     expect(await login(prev, form({ username: "cora", password: "x".repeat(257) }))).toEqual({ error: GENERIC });
+    expect(await sessions()).toHaveLength(0);
+    expect(jar.has("bh_session")).toBe(false);
+  });
+
+  it("a deactivated user with the right password is told so (no session, no failure counted); a wrong password stays generic", async () => {
+    await testDb().update(s.users).set({ active: false }).where(eq(s.users.id, fx.cora));
+    expect(await login(prev, form({ username: "cora", password: PASSWORD }))).toEqual({ error: DEACTIVATED });
+    expect(await login(prev, form({ username: "cora", password: "bad" }))).toEqual({ error: GENERIC });
     expect(await sessions()).toHaveLength(0);
     expect(jar.has("bh_session")).toBe(false);
   });
