@@ -123,7 +123,11 @@ describe("createCounterOrderAction", () => {
     expect(await createCounterOrderAction(body())).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
     expect(createCounterOrder).not.toHaveBeenCalled();
     expect(await orders()).toHaveLength(0);
+    // Not even admin sells from a Delivery station: no printer there, nothing written.
     as("admin", fx.otherStationId);
+    expect(await createCounterOrderAction(body())).toMatchObject({ ok: false, code: "NO_PRINTER_STATION" });
+    expect(await orders()).toHaveLength(0);
+    as("admin", fx.stationId);
     expect(await createCounterOrderAction(body())).toMatchObject({ ok: true });
   });
 

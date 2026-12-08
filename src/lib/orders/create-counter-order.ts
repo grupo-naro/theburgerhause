@@ -13,7 +13,7 @@ import { outOfStock } from "./create-order";
 import { defaultToken, insertOrderItems, loadCatalog, pgError } from "./order-rows";
 import { ACTIVE_PAGER_STATUSES } from "./pagers";
 import { enqueuePrintJobs, loadPrintableOrder } from "./print-jobs";
-import { defaultPrintKinds } from "./print-kinds";
+import { DELIVERY_STATION_NO_PRINT_MESSAGE, defaultPrintKinds } from "./print-kinds";
 import { resolveUnits, type UnitIssue } from "./resolve-units";
 import { fieldErrorsOf } from "./schemas";
 
@@ -38,7 +38,7 @@ export type CreateCounterOrderData = {
 };
 export type CreateCounterOrderFailure = {
   ok: false;
-  code: "VALIDATION" | "STATION_REQUIRED" | "UNITS_INVALID" | "PAGER_IN_USE" | "UNEXPECTED" | "OUT_OF_STOCK";
+  code: "VALIDATION" | "STATION_REQUIRED" | "NO_PRINTER_STATION" | "UNITS_INVALID" | "PAGER_IN_USE" | "UNEXPECTED" | "OUT_OF_STOCK";
   message: string;
   fieldErrors?: Record<string, string>;
   unitIssues?: UnitIssue[];
@@ -52,6 +52,7 @@ export type CreateCounterOrderContext = { now?: Date; newToken?: () => string };
 export const COUNTER_MESSAGES = {
   VALIDATION: "Revisá los datos de la venta",
   STATION_REQUIRED: STATION_REQUIRED_MESSAGE,
+  NO_PRINTER_STATION: DELIVERY_STATION_NO_PRINT_MESSAGE,
   UNITS_INVALID: "Algunos productos ya no están disponibles",
   UNEXPECTED: "No se pudo completar la acción. Probá de nuevo.",
 } as const;
@@ -120,8 +121,9 @@ async function place(
 
   if (input.stationId === null) return fail("STATION_REQUIRED");
   const stationId = input.stationId;
-  const [station] = await tx.select({ id: s.stations.id }).from(s.stations).where(eq(s.stations.id, stationId));
+  const [station] = await tx.select({ id: s.stations.id, kind: s.stations.kind }).from(s.stations).where(eq(s.stations.id, stationId));
   if (!station) return fail("STATION_REQUIRED");
+  if (station.kind === "delivery") return fail("NO_PRINTER_STATION");
 
   const catalog = await loadCatalog(tx, [...new Set(input.units.map((u) => u.productId))]);
   const resolved = resolveUnits(input.units, catalog);

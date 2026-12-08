@@ -87,11 +87,19 @@ describe("authorization", () => {
     expect(requireRole).toHaveBeenCalledWith("cajera", "encargada_delivery", "admin", "encargado");
   });
 
-  it.each(["cajera", "encargada_delivery", "admin", "encargado"] as const)("%s can approve (an order of their sector)", async (role) => {
-    const o = await place({ fulfillment: role === "encargada_delivery" ? "delivery" : "takeaway" });
-    as(role, role === "encargada_delivery" ? fx.otherStationId : fx.stationId);
+  it.each(["cajera", "admin", "encargado"] as const)("%s can approve at a Mostrador station", async (role) => {
+    const o = await place({ fulfillment: "delivery" });
+    as(role, fx.stationId);
     expect(await approveOrderAction({ orderId: o.id, paymentVerified: false, expectedTotal: o.total })).toMatchObject({ ok: true });
     expect((await status(o.id)).status).toBe("en_preparacion");
+  });
+
+  it("encargada_delivery at a Delivery station cannot approve (no printer there): nothing written", async () => {
+    const o = await place({ fulfillment: "delivery" });
+    as("encargada_delivery", fx.otherStationId);
+    expect(await approveOrderAction({ orderId: o.id, paymentVerified: false, expectedTotal: o.total })).toMatchObject({ ok: false, code: "NO_PRINTER_STATION" });
+    expect((await status(o.id)).status).toBe("pendiente_aprobacion");
+    expect(await jobs()).toHaveLength(0);
   });
 });
 
@@ -168,9 +176,9 @@ describe("approveOrderAction", () => {
 describe("rejectOrderAction", () => {
   it("rejects with the session user", async () => {
     const o = await place({ fulfillment: "delivery" });
-    as("encargada_delivery", fx.otherStationId, fx.otherUserId);
+    as("cajera", fx.stationId, fx.otherUserId);
     expect(await rejectOrderAction({ orderId: o.id, reason: "  sin stock  " })).toMatchObject({ ok: true });
-    expect(vi.mocked(rejectOrder).mock.calls[0][1]).toEqual({ orderId: o.id, userId: fx.otherUserId, reason: "  sin stock  ", sector: "delivery" });
+    expect(vi.mocked(rejectOrder).mock.calls[0][1]).toEqual({ orderId: o.id, userId: fx.otherUserId, reason: "  sin stock  ", sector: "mostrador" });
     const [ev] = (await testDb().select().from(s.orderEvents).where(eq(s.orderEvents.toStatus, "cancelado")));
     expect(ev).toMatchObject({ userId: fx.otherUserId, note: "sin stock" });
   });
@@ -221,13 +229,16 @@ describe("reprintOrderAction", () => {
     // A cashier moved to the other station kind is not a supported combination: the sector rule refuses.
     expect(await reprintOrderAction({ orderId: o.id, which: "customer" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
     as("admin", fx.otherStationId);
-    const r = await reprintOrderAction({ orderId: o.id, which: "customer", stationId: fx.stationId } as never);
-    expect(r).toMatchObject({ ok: true });
+    // A Delivery station never prints (the client-sent stationId is ignored): refused, nothing written.
+    expect(await reprintOrderAction({ orderId: o.id, which: "customer", stationId: fx.stationId } as never)).toMatchObject({ ok: false, code: "NO_PRINTER_STATION" });
+    expect(await jobs()).toHaveLength(2);
+    as("admin", fx.stationId);
+    expect(await reprintOrderAction({ orderId: o.id, which: "customer" })).toMatchObject({ ok: true });
     const all = await jobs();
     expect(all).toHaveLength(3); // the takeaway approval printed kitchen + customer; the reprint adds the customer ticket only
     expect(all[0]).toMatchObject({ type: "kitchen", stationId: fx.stationId });
     expect(all[1]).toMatchObject({ type: "customer", stationId: fx.stationId });
-    expect(all[2]).toMatchObject({ type: "customer", stationId: fx.otherStationId });
+    expect(all[2]).toMatchObject({ type: "customer", stationId: fx.stationId });
   });
 
   it("bad `which` -> VALIDATION; pending order -> INVALID_TRANSITION", async () => {
@@ -269,26 +280,23 @@ describe("module shape", () => {
 });
 
 describe("sector rule (server side)", () => {
-  it.each([
-    ["cajera at a Mostrador station", "cajera", "mostrador", "delivery"],
-    ["encargada at a Delivery station", "encargada_delivery", "delivery", "takeaway"],
-  ] as const)("%s: approve/reject on the other sector's order -> WRONG_SECTOR, nothing written", async (_n, role, kind, orderKind) => {
+  it.each(["delivery", "takeaway"] as const)("encargada at a Delivery station: content is the counter's; approve (no printer there) / reject on a %s order are refused, nothing written", async (orderKind) => {
     const o = await place({ fulfillment: orderKind });
-    as(role, kind === "mostrador" ? fx.stationId : fx.otherStationId);
-    expect(await approveOrderAction({ orderId: o.id, paymentVerified: true, expectedTotal: o.total })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    as("encargada_delivery", fx.otherStationId);
+    expect(await approveOrderAction({ orderId: o.id, paymentVerified: true, expectedTotal: o.total })).toMatchObject({ ok: false, code: "NO_PRINTER_STATION" });
     expect(await rejectOrderAction({ orderId: o.id, reason: "motivo" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
     expect((await status(o.id)).status).toBe("pendiente_aprobacion");
     expect(await jobs()).toHaveLength(0);
     expect(await testDb().select().from(s.orderEvents).where(eq(s.orderEvents.orderId, o.id))).toHaveLength(1);
   });
 
-  it("reprint of the other sector's approved order -> WRONG_SECTOR, no job queued", async () => {
+  it("reprint by the delivery sector at a Delivery station -> NO_PRINTER_STATION, no job queued", async () => {
     const o = await place({ fulfillment: "delivery" });
     as("admin", fx.stationId);
     await approveOrderAction({ orderId: o.id, paymentVerified: true, expectedTotal: o.total });
     const before = (await jobs()).length;
-    as("cajera", fx.stationId);
-    expect(await reprintOrderAction({ orderId: o.id, which: "both" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    as("encargada_delivery", fx.otherStationId);
+    expect(await reprintOrderAction({ orderId: o.id, which: "both" })).toMatchObject({ ok: false, code: "NO_PRINTER_STATION" });
     expect(await jobs()).toHaveLength(before);
   });
 

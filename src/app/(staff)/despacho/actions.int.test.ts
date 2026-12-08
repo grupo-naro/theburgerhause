@@ -353,12 +353,13 @@ describe("cancelOrderAction", () => {
     expect(vi.mocked(requireRole).mock.calls.at(-1)).toEqual(["cajera", "encargada_delivery", "admin", "encargado"]);
   });
 
-  it("the cashier cancels takeaway orders, the delivery manager delivery ones; the other sector is refused; reason mandatory", async () => {
+  it("both sectors may cancel any order (cancel is not sector-bound); reason mandatory", async () => {
     const tk = await preparingWebOrder(fx, { fulfillment: "takeaway" });
     const del = await preparingWebOrder(fx, { fulfillment: "delivery" });
+    const del2 = await preparingWebOrder(fx, { fulfillment: "delivery" });
 
     as("cajera");
-    expect(await cancelOrderAction({ orderId: del.id, reason: "Cliente canceló" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    expect(await cancelOrderAction({ orderId: del2.id, reason: "Cliente canceló" })).toMatchObject({ ok: true, data: { status: "cancelado" } });
     expect(await cancelOrderAction({ orderId: tk.id, reason: "  " })).toMatchObject({ ok: false, code: "VALIDATION" });
     expect((await row(tk.id)).status).toBe("en_preparacion");
     expect(await cancelOrderAction({ orderId: tk.id, reason: "Cliente canceló", userId: 999 })).toMatchObject({ ok: true, data: { status: "cancelado" } });

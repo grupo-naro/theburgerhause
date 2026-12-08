@@ -87,13 +87,22 @@ describe("authorization", () => {
 });
 
 describe("sector rule", () => {
-  it("a cashier at the counter cannot touch a delivery order (WRONG_SECTOR)", async () => {
+  it("content is the counter's: the delivery sector is refused on any order (edit / add-on WRONG_SECTOR, reprint NO_PRINTER_STATION: no printer at a Delivery station), nothing written", async () => {
     const o = await placeWebOrder(fx, { fulfillment: "delivery" });
-    as("cajera", fx.stationId);
+    as("encargada_delivery", fx.otherStationId);
     expect(await editPendingOrderAction({ orderId: o.id, removeItemIds: [], addUnits: [unit(fx.melt)] })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
     const p = await preparingWebOrder(fx, { fulfillment: "delivery" });
     expect(await addAddonAction({ orderId: p.id, units: [unit(fx.melt)], idempotencyKey: randomUUID() })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
-    expect(await reprintAddonAction({ orderId: p.id, addonSeq: 1 })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    expect(await reprintAddonAction({ orderId: p.id, addonSeq: 1 })).toMatchObject({ ok: false, code: "NO_PRINTER_STATION" });
+    expect(await testDb().select().from(s.orderAddons)).toHaveLength(0);
+  });
+
+  it("the cashier at the counter may edit and add to a delivery order", async () => {
+    const o = await placeWebOrder(fx, { fulfillment: "delivery" });
+    as("cajera", fx.stationId);
+    expect(await editPendingOrderAction({ orderId: o.id, removeItemIds: [], addUnits: [unit(fx.melt)] })).toMatchObject({ ok: true });
+    const p = await preparingWebOrder(fx, { fulfillment: "delivery" });
+    expect(await addAddonAction({ orderId: p.id, units: [unit(fx.melt)], idempotencyKey: randomUUID() })).toMatchObject({ ok: true });
   });
 });
 
