@@ -9,16 +9,16 @@ La vieja pantalla de cocina (tarjetas con botón **LISTO**) **ya no existe**: si
 
 ## El ticket de cocina
 
-- Sale **en la misma impresora** del puesto donde se aprobó el pedido (Mostrador o Delivery). No hay una impresora aparte para cocina.
+- Sale **en la misma impresora** del puesto donde se aprobó el pedido (siempre el **Mostrador**: la cajera aprueba y imprime también los delivery; la PC de Delivery no imprime). No hay una impresora aparte para cocina.
 - Sale **primero**: antes del ticket del cliente (y del de delivery). Así podés empezar a preparar enseguida. La cajera o la encargada te lo acercan.
 - Dice: **número de pedido**, el tipo (**MOSTRADOR**, **RETIRO** o **DELIVERY**; en mostrador también el **LLAMADOR**), cada producto **por unidad** (si piden 3 hamburguesas, salen 3 líneas, cada una con sus cambios) con los cambios y adicionales **en mayúsculas** ("SIN CHEDDAR", "+ DIPS"), la **nota del cliente** ("bien cocida", "sin sal"…: leela siempre) y la **hora**.
 - Sale para **todos** los pedidos aprobados: venta de mostrador, retiro y delivery.
 
 ### Si el ticket de cocina no sale
 
-Avisá a la cajera (mostrador) o a la encargada (delivery). Ellas:
+Avisá a la cajera (mostrador, retiro y delivery: todo se imprime en su impresora). Ella:
 
-1. Miran el **cuadro rojo de la Caja** (alerta de impresión fallida): dice cuál papel falló ("Ticket cocina: Sin papel", por ejemplo). Se arregla el papel / cable / tapa y se aprieta **Reimprimir** ahí mismo.
+1. Mira el **cuadro rojo de la Caja** (alerta de impresión fallida): dice cuál papel falló ("Ticket cocina: Sin papel", por ejemplo). Se arregla el papel / cable / tapa y se aprieta **Reimprimir** ahí mismo.
 2. Si no hay cuadro rojo, en el POS (**Mostrador**), **Reimprimir** en el pedido.
 3. Desde **Recientes** → **Reimprimir** → **Ticket cocina** (es una opción aparte, para no duplicar la cocina sin querer).
 

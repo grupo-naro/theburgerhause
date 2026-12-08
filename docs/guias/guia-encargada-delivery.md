@@ -5,32 +5,22 @@ Para quien trabaja en una PC de **Delivery** (Delivery 1 a 5). Las capturas usan
 ## Empezar el turno
 
 1. Entrá con tu **usuario y contraseña** y elegí **tu estación Delivery** en **"¿Dónde estás trabajando?"**.
-2. Mirá arriba: **"Impresora lista"** (si dice **"Sin agente"** no sale papel), **"En vivo"**, y tocá **Activar sonido** (una vez por turno).
+2. Mirá arriba: **"En vivo"** (la pantalla se actualiza sola). En esta PC **no hay indicador de impresora ni sonido de pedidos nuevos**: tu PC no imprime ni necesita impresora ni programa de impresión.
 3. Tenés dos pantallas a la izquierda: **Gestión Delivery** y **Rendición**.
 
-En esta PC entran **solo** los pedidos web de **delivery**. Al aprobar, **esta estación imprime tres papeles**, en este orden: el **ticket de cocina** (para llevar a la cocina), el **ticket del cliente** (con logo y "GRACIAS POR TU COMPRA") y el **ticket de delivery**
-(el que viaja con el cadete: número, cliente, teléfono, dirección, productos, cuánto cobrar).
-El ticket de cocina lleva el número, el tipo (DELIVERY), cada producto con sus cambios y la nota, sin precios. Los pedidos de retiro que aprobás acá imprimen cocina + cliente (sin ticket de delivery). Quién marca **Listo** y qué muestra el televisor del mostrador: [Guía de cocina y del televisor](guia-cocina.md).
+En esta PC ves **solo** los pedidos web de **delivery**, **ya aprobados**. Quien los aprueba, los modifica y los **imprime** es la **cajera**, en el Mostrador: ella imprime los tres papeles (cocina, cliente y delivery) y van abrochados a la bolsa. Vos te ocupás de la **logística**: la tanda, marcar **Listo**, despachar con el cadete y registrar la entrega. Los pedidos que aprobó la cajera te aparecen solos en **En preparación**. Quién marca **Listo** y qué muestra el televisor del mostrador: [Guía de cocina y del televisor](guia-cocina.md).
 
-## 1. Gestión Delivery: cinco pestañas
+## 1. Gestión Delivery: cuatro pestañas
 
-**Por aprobar · En preparación · Listos / Despacho · En camino · Recientes**. Cada pestaña muestra cuántos pedidos tiene.
-
-### Por aprobar
-
-![Por aprobar](img/delivery-por-aprobar.png)
-
-- **Efectivo**: **Aprobar** (el cadete cobra al entregar).
-- **Transferencia**: verificá en el banco que llegó la plata, tildá **"Verifiqué la acreditación del pago de $…"** y apretá **Aprobar y pagado**.
-- **Rechazar** (si no hay stock, la zona no tiene cobertura, el pago no llegó o faltan datos):
-
-  ![Rechazar](img/rechazar-pedido.png)
-
-  elegí un motivo o escribilo y **Rechazar pedido**. El cliente ve el pedido cancelado con el motivo.
+**En preparación · Listos / Despacho · En camino · Recientes**. Cada pestaña muestra cuántos pedidos tiene. La pantalla **arranca en En preparación** (no hay pestaña "Por aprobar": eso es de la cajera).
 
 ### En preparación
 
-Cuando la cocina avisa que el pedido está armado, **vos tocás Listo** en ese pedido (en **En preparación**) y pasa a **Listos / Despacho** (lo ves aparecer sin recargar). **Listo no se puede deshacer desde la pantalla**: si lo marcaste por error, avisale a la cajera o al administrador antes de asignarlo a un cadete. Hoy no existe un botón para volver un pedido de Listo a En preparación ("Devolver a despacho" solo sirve para un pedido que ya salió En camino); si hace falta, pedile al administrador que lo resuelva.
+![En preparación](img/delivery-por-aprobar.png)
+
+Cada tarjeta trae la **Tanda** (ver más abajo), **Listo** y **Cancelar pedido**. **No** hay **Editar pedido** ni **Agregar productos**: si el cliente quiere cambiar algo, avisale a la cajera.
+
+Cuando la cocina avisa que el pedido está armado, **vos tocás Listo** en ese pedido y pasa a **Listos / Despacho** (lo ves aparecer sin recargar; en el tablero de la cajera desaparece). **Listo no se puede deshacer desde la pantalla**: si lo marcaste por error, avisale a la cajera o al administrador antes de asignarlo a un cadete. Hoy no existe un botón para volver un pedido de Listo a En preparación ("Devolver a despacho" solo sirve para un pedido que ya salió En camino); si hace falta, pedile al administrador que lo resuelva.
 
 ### Listos / Despacho: asignar al cadete
 
@@ -70,22 +60,9 @@ En **En preparación** y en **Listos / Despacho** cada pedido tiene el botón **
 **no devuelve plata**: si ya se cobró por transferencia, el reintegro se resuelve aparte con el cliente. Un pedido **En camino** no se cancela directamente: primero
 **No se pudo entregar** (vuelve a **Listos / Despacho**) y ahí **Cancelar pedido**. Un pedido cancelado **no entra en la rendición** del cadete.
 
-### Modificar un pedido
+### Si hay que cambiar un pedido
 
-Si el cliente escribe para cambiar algo, modificá **el mismo pedido** (no cargues otro): queda un solo número y un solo envío.
-
-**En la pestaña Por aprobar**: tocá **Editar pedido**. **Quitar** saca una unidad (**Deshacer** la devuelve) y en **Agregar** sumás productos. Mirá el **Total nuevo**, y guardá con **Guardar cambios**. El **costo de envío no cambia**, aunque cambie lo pedido. El pedido tiene que quedar con algún producto: si no se hace, usá **Rechazar**.
-
-**En la pestaña En preparación**: solo se puede **agregar** (lo que la cocina ya tiene no se saca ni se cambia). Tocá **Agregar productos**, elegí y **Agregar al pedido**. El cuadro te dice cómo se cobra:
-
-- **Efectivo**: **"Se cobra $… al entregar"**. Va directo a la cocina y el cadete cobra todo junto.
-- **Transferencia**: **"Queda pendiente hasta confirmar la transferencia"**. La cocina no lo ve todavía. Pasale los datos de la cuenta al cliente por WhatsApp; cuando verifiques en el banco que llegó, tildá **Verifiqué la acreditación** y apretá **Confirmar adicional**. Si no lo va a pagar, **Cancelar adicional**.
-
-Cada agregado figura como **Adicional 1**, **Adicional 2**… en la tarjeta. Al confirmarse, la cocina recibe un papel aparte que dice **ADICIONAL** con solo lo agregado y se **reimprime el ticket de delivery** con el total nuevo; arriba dice **TICKET ACTUALIZADO - reemplaza al anterior (incluye ADICIONAL n)** y lo agregado figura como "(ADICIONAL n)" (descartá el anterior: el cadete lleva el nuevo). Si el papel del adicional falla, en el cuadro rojo aparece **Reimprimir adicional 1**.
-
-Si tocás **Listo** con un adicional **sin pagar**, se cancela solo y te avisa **"Se canceló el adicional sin pagar"**: el pedido sale sin eso. **Desde Listo en adelante no se puede agregar nada**: hay que hacer un pedido nuevo.
-
-Solo podés modificar pedidos de **delivery**; los de retiro los ve y los modifica la cajera.
+En esta pantalla no se edita ni se agregan productos. Si el cliente escribe para cambiar o sumar algo, **pasale el aviso a la cajera**: ella modifica **el mismo pedido** (un solo número y un solo envío) y, si se agrega algo, reimprime en su impresora el ticket de delivery con el total nuevo (**TICKET ACTUALIZADO**). Si la tarjeta ya no tiene el ticket correcto, descartá el anterior: el cadete lleva el nuevo. Un adicional se puede sumar hasta que el pedido está en **Listo**.
 
 ### En camino
 
@@ -100,10 +77,7 @@ Un bloque por cadete, con **Efectivo a rendir**. Por cada pedido:
 
 ### Recientes
 
-Últimos pedidos, su estado y **Impresión: ok / pendiente / falló**. **Reimprimir** → **Ticket cliente**, **Ticket delivery**, **Cliente + delivery** o **Ticket cocina**
-(se imprime en la estación en la que estás). **Cliente + delivery** no incluye la comanda: la cocina se reimprime aparte, para no duplicarla sin querer.
-
-![Menú Reimprimir](img/reimprimir-menu.png)
+Últimos pedidos y su estado. **No hay Reimprimir** en esta PC (no imprime): si falta o se arruinó un papel, pedile a la cajera que lo reimprima desde **Recientes** en el Mostrador (opciones **Ticket cliente**, **Ticket delivery**, **Cliente + delivery** y **Ticket cocina**).
 
 ## 2. Rendición
 
@@ -129,7 +103,7 @@ caso raro, como un faltante. Se hace así:
    ![Confirmación con faltante](img/rendicion-faltante.png)
 
    **Ojo:** al confirmar el saldo del cadete queda en **$0** y **no se puede deshacer**; el faltante queda registrado.
-6. Sale el comprobante **Rendición #N**. **Imprimir comprobante** lo manda a la impresora de la PC (hoja común, no ticket). **Volver a rendiciones**
+6. Sale el comprobante **Rendición #N**. **Imprimir comprobante** abre el cuadro de impresión del navegador (hoja común, no ticket); es lo único que se imprime desde esta PC, y si no tenés impresora, alcanza con que quede guardada en el historial. **Volver a rendiciones**
    regresa a la lista.
 
 Si dice **"El saldo cambió: antes … ahora …"**, entró otra entrega mientras contabas: revisá la lista y volvé a confirmar. Si dice que
@@ -157,8 +131,7 @@ En tus pantallas no hay stock (ni la pantalla **Stock** ni la franja de faltante
 
 | Qué pasa | Qué hacés |
 | --- | --- |
-| Cuadro rojo **"N impresiones fallaron"** | Revisá papel, tapa, cable; **Reimprimir**. |
-| Falta un ticket | **Recientes** → **Reimprimir** → el que falte. |
-| **Sin agente** | Esperá 6 minutos; si sigue, avisá al soporte. Mientras, reimprimí desde otra estación Delivery. |
+| Falta un papel o salió mal (cocina, cliente o delivery) | Avisale a la cajera: lo reimprime ella desde **Recientes** → **Reimprimir** en el Mostrador. Esta PC no imprime. |
+| Un pedido que aprobó la cajera no te aparece | Esperá unos segundos (se actualiza solo). Si sigue sin estar, mirá **En vivo** arriba y recargá; si no, avisá a la cajera. |
 | **Sin conexión** | Plan de contingencia: `docs/guias/plan-contingencia.md` (pedidos a mano). |
 | Un cadete no aparece en la lista | Pedile al administrador que lo cargue o active en **Administración → Cadetes**. |

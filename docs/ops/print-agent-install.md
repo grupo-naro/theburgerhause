@@ -1,7 +1,10 @@
 # Instalación del Print Agent en las PCs del local (guía paso a paso)
 
 Esta guía es para quien instala el programa que **imprime los tickets** en cada PC del local
-(4 de mostrador y 5 de delivery). No hace falta saber programar: solo seguir los pasos en orden, copiando
+(las **4 de mostrador**). **Las 5 PCs de Delivery no lo necesitan**: desde que la cajera aprueba y imprime los pedidos de delivery
+(cocina, cliente y delivery, en su impresora), las estaciones de Delivery no imprimen nada y el servidor rechaza cualquier
+trabajo para ellas ("Esta PC de Delivery no imprime: hacelo desde una PC de Mostrador."). Si alguna PC de Delivery ya lo tiene instalado, el soporte puede
+**desinstalarlo** (ver "Desinstalar" en la sección 9); no hace falta tocar nada más. No hace falta saber programar: solo seguir los pasos en orden, copiando
 y pegando los comandos. Tiempo: unos 15 a 20 minutos por PC.
 
 Qué hace el instalador: copia el programa a `C:\BurgerHouseAgent`, guarda la configuración (con el token
@@ -43,7 +46,7 @@ Además, el ZIP del instalador: `burgerhause-print-agent-<versión>.zip` (y su a
 
 ## 2. Obtener el token de la estación
 
-Cada PC tiene su propia **estación** (Mostrador 1, 2, 3, 4; Delivery 1 a 5) y cada estación su propio token.
+Cada PC de mostrador tiene su propia **estación** (Mostrador 1, 2, 3, 4) y cada estación su propio token. (Las estaciones Delivery 1 a 5 no necesitan token ni agente.)
 **Nunca usar el mismo token en dos PCs**: la segunda desconecta a la primera.
 
 1. En el navegador entrá a `https://<tu-servidor>/admin/estaciones` con un usuario admin.
@@ -165,7 +168,7 @@ Si querés **ver qué haría sin cambiar nada**, agregá `-DryRun` al final del 
 2. En el sistema, entrá a la **Caja** desde esa PC eligiendo **la estación de esa PC**. Arriba tiene que decir
    **"Impresora lista"** (si dice "Sin agente", mirá la tabla de problemas).
 3. Hacé un **pedido de prueba** (por ejemplo una venta de mostrador de un producto barato), aprobalo y
-   comprobá que salen los papeles correctos (**Delivery: dos** — el ticket de delivery y el del cliente con logo y "GRACIAS POR TU COMPRA"; **Mostrador: uno** — el del cliente), y que los chips del pedido pasan a
+   comprobá que salen los papeles correctos (**retiro y venta de mostrador: dos** — cocina y cliente con logo y "GRACIAS POR TU COMPRA"; **delivery: tres** — cocina, cliente y delivery, todos en esta impresora de mostrador), y que los chips del pedido pasan a
    "Impresión: ok". Después cancelá o anulá ese pedido de prueba según la rutina del local.
 4. **Prueba de reinicio**: reiniciá la PC (Inicio → Reiniciar). **No inicies sesión ni abras nada.** Esperá 2 minutos,
    y desde otra PC mirá en `Admin → Estaciones` que la estación aparezca **Conectada**, o entrá a la Caja de esa
@@ -196,7 +199,7 @@ Todos los comandos se escriben en PowerShell abierto **como Administrador**, den
 | Imprimir un ticket de prueba | `& "C:\BurgerHouseAgent\node\node.exe" "C:\BurgerHouseAgent\print-agent.cjs" test-print` (con Node instalado: `node C:\BurgerHouseAgent\print-agent.cjs test-print`) |
 | Reiniciar el agente | `Stop-ScheduledTask BurgerHouseAgent; Start-ScheduledTask BurgerHouseAgent` |
 | Actualizar a una versión nueva | Descomprimir el ZIP nuevo y, en esa carpeta: `powershell -NoProfile -ExecutionPolicy Bypass -File .\update.ps1` |
-| Desinstalar (conserva configuración y logs) | `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1` |
+| Desinstalar (conserva configuración y logs; es lo que se hace en una PC de Delivery que ya lo tenía) | `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1` |
 | Desinstalar y borrar todo | `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData` |
 
 El log está en `C:\BurgerHouseAgent\data\logs\agent.log` (rota solo a 1 MB, guarda 5 archivos). Los tokens nunca
@@ -285,9 +288,9 @@ reinicia el vigilante: terminar el proceso `node.exe` y esperar.
 Si ninguna fila ayuda: sacar una foto de la ventana de PowerShell con el mensaje rojo, copiar las últimas 30 líneas
 del log (`Get-Content C:\BurgerHouseAgent\data\logs\agent.log -Tail 30`) y enviarlas al soporte. **No enviar el token.**
 
-## 12. Planilla de las 9 PCs
+## 12. Planilla de las PCs con impresora
 
-Completar una fila por PC al terminar. "Token rotado" es la fecha en que se generó el token que está cargado.
+Completar una fila por PC al terminar. Solo las **4 de Mostrador**; las de Delivery no llevan impresora ni agente. "Token rotado" es la fecha en que se generó el token que está cargado.
 
 | Estación | PC (nombre / lugar) | Impresora (nombre en Windows) | Ancho | Código | Token rotado (fecha) | Instalado por | Ticket de prueba OK | Reinicio OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -295,13 +298,8 @@ Completar una fila por PC al terminar. "Token rotado" es la fecha en que se gene
 | Mostrador 2 | | | | | | | [ ] | [ ] |
 | Mostrador 3 | | | | | | | [ ] | [ ] |
 | Mostrador 4 | | | | | | | [ ] | [ ] |
-| Delivery 1 | | | | | | | [ ] | [ ] |
-| Delivery 2 | | | | | | | [ ] | [ ] |
-| Delivery 3 | | | | | | | [ ] | [ ] |
-| Delivery 4 | | | | | | | [ ] | [ ] |
-| Delivery 5 | | | | | | | [ ] | [ ] |
 
-(Las estaciones se crean en `Admin → Estaciones`; el nombre de la planilla tiene que coincidir con el del sistema.)
+(Las estaciones se crean en `Admin → Estaciones`; el nombre de la planilla tiene que coincidir con el del sistema. Si una PC de Delivery tenía el agente, anotá acá la fecha en que se desinstaló.)
 
 ## 13. Plan de contingencia (si falla el sistema o una impresora)
 
@@ -309,9 +307,9 @@ Completar una fila por PC al terminar. "Token rotado" es la fecha en que se gene
 
 1. La Caja avisa en rojo y reintenta sola (3 veces). Resolver lo básico: papel, cable, encendido, tapa.
 2. Cuando la impresora vuelve, apretar **Reimprimir** en el aviso rojo (o en **Recientes → Reimprimir** y elegir
-   ticket del cliente o ticket de delivery). Sale una sola vez.
-3. Mientras tanto, la cocina puede trabajar **leyendo el pedido desde la pantalla de la Caja / Gestión Delivery** o escribiéndolo a mano (el ticket de cocina sale en la misma impresora que los demás: si esa impresora falla, no sale el papel de cocina).
-4. Si la impresora de una estación no se puede recuperar en el momento, usar la de otra estación: en esa PC
+   ticket del cliente, ticket de delivery, cliente + delivery o ticket de cocina). Sale una sola vez.
+3. Mientras tanto, la cocina puede trabajar **leyendo el pedido desde la pantalla del Mostrador** o escribiéndolo a mano (el ticket de cocina sale en la misma impresora que los demás: si esa impresora falla, no sale el papel de cocina).
+4. Si la impresora de una estación no se puede recuperar en el momento, usar la de **otra estación de Mostrador** (las de Delivery no imprimen): en esa PC
    entrar a la Caja y reimprimir el pedido desde **Recientes** (se imprime en la estación en la que estás).
 
 **Si el sistema no responde o se cae internet en el local:**
@@ -327,7 +325,7 @@ Completar una fila por PC al terminar. "Token rotado" es la fecha en que se gene
 5. Si el problema es de internet y dura más de unos minutos, avisar al proveedor; si el sistema web está caído con
    internet funcionando, avisar al soporte.
 
-## 14. Antes de instalar en las 9 PCs: prueba previa en UNA PC (con permisos de Administrador)
+## 14. Antes de instalar en las 4 PCs de Mostrador: prueba previa en UNA PC (con permisos de Administrador)
 
 El instalador se probó con simulaciones y sin permisos de Administrador; el registro real de la tarea programada, el
 arranque con Windows y el reinicio automático hay que **verlos funcionando una vez** antes de repetirlo en las demás PCs:
@@ -355,8 +353,8 @@ confirmar en el local, con el modelo real (anotar resultado en la planilla):
       trabajos (algunos drivers no informan su estado; ver tabla de problemas).
 - [ ] Un tiempo de impresión aceptable en la PC más lenta (cada ticket arranca PowerShell: 1 a 3 s es lo normal;
       si pasa de ~6 s, avisar).
-- [ ] Reinicio en frío en cada una de las 9 PCs: el agente vuelve solo, sin iniciar sesión.
-- [ ] Prueba completa con pedidos reales: sale el ticket del cliente (con logo) en Mostrador, y el de delivery + el del cliente en Delivery; los chips pasan a "Impresión: ok".
+- [ ] Reinicio en frío en cada una de las 4 PCs de Mostrador: el agente vuelve solo, sin iniciar sesión.
+- [ ] Prueba completa con pedidos reales: en Mostrador salen cocina + cliente (con logo) en retiro y venta de mostrador, y cocina + cliente + delivery en un delivery; los chips pasan a "Impresión: ok". Una PC de Delivery no imprime nada.
 - [ ] Que el instalador funcione con el Windows y las políticas de seguridad (antivirus, usuarios sin permisos) de
       las PCs reales.
 
