@@ -11,8 +11,8 @@ import { deliveredFor, ensureCadet, openList, retireCadets } from "./helpers/ren
 import { shot, waitForStablePage } from "./helpers/shots";
 import { authFile } from "./helpers/users";
 
-// One workspace per sector (Task 10.1): web orders are distributed BY ORDER TYPE. Delivery orders live on the
-// Delivery station (encargada), takeaway orders and counter sales on the Mostrador station (cajera); admin sees all.
+// One workspace per sector, work split BY TASK: the cashier (Mostrador) approves every web order, delivery included, and
+// owns its content; the Delivery station (encargada) only handles logistics (tanda, cadet, route); admin sees all.
 test.use({ storageState: authFile("cajera") });
 test.beforeEach(async () => {
   await parkPendingOrders();
@@ -40,7 +40,7 @@ async function expectTarget(locator: Locator, what: string) {
 }
 
 test.describe("distribution by order type", () => {
-  test("a delivery order is on the Delivery PC only, a takeaway order on the Mostrador PC only; admin sees both", async ({ browser, baseURL }) => {
+  test("every pending web order is on the Mostrador PC (delivery included); the Delivery PC lists none; admin sees both", async ({ browser, baseURL }) => {
     const mostrador = await (await staffContext(browser, baseURL, "cajera")).newPage();
     const delivery = await (await staffContext(browser, baseURL, "encargada")).newPage();
     const adminCtx = await staffContext(browser, baseURL, "admin");
@@ -52,20 +52,19 @@ test.describe("distribution by order type", () => {
       const d = await placeDeliveryOrder({ paymentMethod: "cash" });
       const t = await placeRetiroOrder({ paymentMethod: "cash" });
 
-      // Live, no reload: each order reaches ONLY the PC of its sector.
-      await expect(orderCard(delivery, d.number)).toBeVisible();
+      // Live, no reload: both orders reach the Mostrador PC; the Delivery PC gets no approval work.
+      await expect(orderCard(mostrador, d.number)).toBeVisible();
       await expect(orderCard(mostrador, t.number)).toBeVisible();
-      await expect(orderCard(mostrador, d.number)).toHaveCount(0);
+      await expect(orderCard(delivery, d.number)).toHaveCount(0);
       await expect(orderCard(delivery, t.number)).toHaveCount(0);
-      await expect(mostrador.getByTestId("pending-count")).toHaveText("1");
-      await expect(delivery.getByTestId("tab-pending-count")).toHaveText("1");
+      await expect(mostrador.getByTestId("pending-count")).toHaveText("2");
 
-      // A reload (server render) says the same: the filter is in the queries, not only in the live refresh.
+      // A reload (server render) says the same: the rule is in the queries, not only in the live refresh.
       await mostrador.reload();
       await delivery.reload();
+      await expect(orderCard(mostrador, d.number)).toBeVisible();
       await expect(orderCard(mostrador, t.number)).toBeVisible();
-      await expect(orderCard(mostrador, d.number)).toHaveCount(0);
-      await expect(orderCard(delivery, d.number)).toBeVisible();
+      await expect(orderCard(delivery, d.number)).toHaveCount(0);
       await expect(orderCard(delivery, t.number)).toHaveCount(0);
 
       // Admin's general view lists both (approving needs a station, so the admin sits at one meanwhile).
@@ -81,52 +80,48 @@ test.describe("distribution by order type", () => {
     }
   });
 
-  test("the approval prints on the approving station: Delivery 1 for delivery orders, Mostrador 1 for takeaway", async ({ browser, baseURL }) => {
+  test("the cashier approves delivery and takeaway orders at Mostrador 1: both print there, delivery with its dispatch ticket", async ({ browser, baseURL }) => {
     const mostrador = await (await staffContext(browser, baseURL, "cajera")).newPage();
-    const delivery = await (await staffContext(browser, baseURL, "encargada")).newPage();
     try {
       const d = await placeDeliveryOrder({ paymentMethod: "cash" });
       const t = await placeRetiroOrder({ paymentMethod: "cash" });
       await openRetiro(mostrador);
-      await openDelivery(delivery);
 
-      await orderCard(delivery, d.number).getByTestId("approve").click();
-      await expect(orderCard(delivery, d.number)).toHaveCount(0);
+      await orderCard(mostrador, d.number).getByTestId("approve").click();
+      await expect(orderCard(mostrador, d.number)).toHaveCount(0);
       await orderCard(mostrador, t.number).getByTestId("approve").click();
       await expect(orderCard(mostrador, t.number)).toHaveCount(0);
 
-      const deliveryStation = await findStation("Delivery 1");
       const mostradorStation = await findStation("Mostrador 1");
       const dJobs = await printJobsOf(d.id);
       const tJobs = await printJobsOf(t.id);
-      expect(dJobs.map((j) => j.type)).toEqual(["kitchen", "customer", "delivery"]); // Delivery station: kitchen + customer ticket + dispatch ticket
-      expect(tJobs.map((j) => j.type)).toEqual(["kitchen", "customer"]); // Mostrador station: kitchen + customer ticket
-      expect(dJobs.every((j) => j.stationId === deliveryStation.id)).toBe(true);
+      expect(dJobs.map((j) => j.type)).toEqual(["kitchen", "customer", "delivery"]); // kitchen + customer ticket + dispatch ticket
+      expect(tJobs.map((j) => j.type)).toEqual(["kitchen", "customer"]);
+      expect(dJobs.every((j) => j.stationId === mostradorStation.id)).toBe(true);
       expect(tJobs.every((j) => j.stationId === mostradorStation.id)).toBe(true);
-      expect((await orderById(d.id)).stationId).toBe(deliveryStation.id);
+      expect((await orderById(d.id)).stationId).toBe(mostradorStation.id);
       expect((await orderById(t.id)).stationId).toBe(mostradorStation.id);
     } finally {
       await mostrador.context().close();
-      await delivery.context().close();
     }
   });
 
-  test("the counter sector also owns counter sales: POS orders are on Mostrador and in the Retiro recents, never on Delivery", async ({ browser, baseURL }) => {
+  test("the counter sector also owns counter sales: POS orders are on Mostrador and in the Retiro recents, never on Delivery; delivery orders in the kitchen are on both", async ({ browser, baseURL }) => {
     const data = await populateBoard(tag());
     const mostrador = await (await staffContext(browser, baseURL, "cajera")).newPage();
     const delivery = await (await staffContext(browser, baseURL, "encargada")).newPage();
     try {
-      // Mostrador: the counter sales (POS) in every counter lane; nothing of delivery.
+      // Mostrador: the counter sales (POS) in every counter lane, plus the delivery orders in the kitchen (no ready ones).
       await openPedidos(mostrador);
-      for (const n of [data.prep[1], data.readyCounter[1], data.pickup[1]]) await expect(dcard(mostrador, n)).toBeVisible();
-      for (const n of [data.prep[0], ...data.readyDelivery.map((o) => o.number)]) await expect(dcard(mostrador, n)).toHaveCount(0);
+      for (const n of [data.prep[0], data.prep[1], data.readyCounter[1], data.pickup[1]]) await expect(dcard(mostrador, n)).toBeVisible();
+      for (const n of data.readyDelivery.map((o) => o.number)) await expect(dcard(mostrador, n)).toHaveCount(0);
       await expect(lane(mostrador, "ready-delivery")).toHaveCount(0);
       await expect(lane(mostrador, "enroute")).toHaveCount(0);
 
-      // Mostrador (unified): the web takeaway orders show up here too; never delivery.
+      // Mostrador (unified): the web takeaway orders show up here too; delivery only while in the kitchen.
       await openRetiro(mostrador);
-      for (const n of [data.readyCounter[0], data.pickup[0]]) await expect(dcard(mostrador, n)).toBeVisible();
-      for (const n of [data.prep[0], ...data.readyDelivery.map((o) => o.number)]) await expect(dcard(mostrador, n)).toHaveCount(0);
+      for (const n of [data.prep[0], data.readyCounter[0], data.pickup[0]]) await expect(dcard(mostrador, n)).toBeVisible();
+      for (const n of data.readyDelivery.map((o) => o.number)) await expect(dcard(mostrador, n)).toHaveCount(0);
 
       // Delivery: only delivery orders, and no counter lanes at all.
       await openDelivery(delivery, "preparing");
@@ -328,7 +323,6 @@ test.describe("layout of each workspace", () => {
           await expect(page.getByRole("tab", { name: new RegExp(label) })).toHaveAttribute("aria-selected", "true");
           expect(new URL(page.url()).searchParams.get("tab")).toBe(tab);
           expect(await noHorizontalOverflow(page), `${tab} overflow at ${size.name}`).toBe(true);
-          if (tab === "pending") await expectTarget(page.getByTestId("approve"), "Aprobar");
           if (tab === "preparing") await expectTarget(page.getByTestId("mark-ready"), "Listo");
           if (tab === "ready") await expectTarget(page.getByTestId("select-order"), "checkbox");
           if (tab === "enroute") {
@@ -373,12 +367,12 @@ test.describe("new web orders outside the workspace page", () => {
     const before = await beeps(page);
 
     const t = await placeRetiroOrder({ paymentMethod: "cash" });
-    await placeDeliveryOrder({ paymentMethod: "cash" }); // another sector: no badge, no beep
-    await expect(mostrador.getByTestId("nav-badge")).toHaveAttribute("data-count", "1"); // live, no reload
-    await expect(page.getByTestId("pending-app-banner")).toContainText("1 pedido de la app por aprobar"); // the delivery one is not counted
-    await expect(page.getByTestId("shell-announcer")).toHaveText(`Nuevo pedido #${t.number}`);
-    await expect(page).toHaveTitle(/^\(1\) /);
-    await expect.poll(() => beeps(page)).toBe(before + 1);
+    const d = await placeDeliveryOrder({ paymentMethod: "cash" }); // the cashier approves delivery orders too: it counts
+    await expect(mostrador.getByTestId("nav-badge")).toHaveAttribute("data-count", "2"); // live, no reload
+    await expect(page.getByTestId("pending-app-banner")).toContainText("2 pedidos de la app por aprobar");
+    await expect(page.getByTestId("shell-announcer")).toHaveText(new RegExp(`Nuevo pedido #(${t.number}|${d.number})`));
+    await expect(page).toHaveTitle(/^\(2\) /);
+    await expect.poll(() => beeps(page)).toBeGreaterThan(before);
 
     // Mostrador is the workspace page: it owns its own alert (never two) and shows no banner.
     await page.goto("/mostrador/pedidos");
@@ -397,7 +391,7 @@ test.describe("new web orders outside the workspace page", () => {
     expect(await beeps(page)).toBe(base + 1); // exactly one beep: no second alert on the page
   });
 
-  test("delivery manager on Rendición: the Gestión Delivery badge shows delivery orders only", async ({ browser, baseURL }) => {
+  test("delivery manager on Rendición: approving is the cashier's job, so no badge and no alert for new web orders", async ({ browser, baseURL }) => {
     const ctx = await staffContext(browser, baseURL, "encargada");
     const page = await ctx.newPage();
     try {
@@ -405,11 +399,37 @@ test.describe("new web orders outside the workspace page", () => {
       await expect(page.getByRole("status").filter({ hasText: "En vivo" })).toBeVisible();
       const link = page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Gestión Delivery" });
       await placeRetiroOrder({ paymentMethod: "cash" });
-      const d = await placeDeliveryOrder({ paymentMethod: "cash" });
-      await expect(link.getByTestId("nav-badge")).toHaveAttribute("data-count", "1");
-      await expect(page.getByTestId("shell-announcer")).toHaveText(`Nuevo pedido #${d.number}`);
+      await placeDeliveryOrder({ paymentMethod: "cash" });
+      await page.waitForTimeout(1000); // negative check: a live badge would have arrived by now
+      await expect(link.getByTestId("nav-badge")).toHaveCount(0);
+      await expect(page.getByTestId("shell-announcer")).not.toContainText("Nuevo pedido");
     } finally {
       await ctx.close();
     }
+  });
+});
+
+test.describe("delivery por tarea — cajera", () => {
+  test("a web delivery order is counted in the menu and title, approved by the cashier and then sits in En preparación with Agregar productos and Cancelar but no Listo", async ({ page }) => {
+    await page.goto("/mostrador");
+    await expect(page.getByRole("status").filter({ hasText: "En vivo" })).toBeVisible();
+    const nav = page.getByRole("navigation", { name: "Secciones" }).locator('a[href="/mostrador/pedidos"]');
+    const d = await placeDeliveryOrder({ paymentMethod: "cash" });
+    await expect(nav.getByTestId("nav-badge")).toHaveAttribute("data-count", "1");
+    await expect(page).toHaveTitle(/^\(1\) /);
+
+    await openRetiro(page);
+    await expect(page.getByTestId("pending-count")).toHaveText("1");
+    await expect(page).toHaveTitle(/^\(1\) /);
+    await orderCard(page, d.number).getByTestId("approve").click();
+    await expect(orderCard(page, d.number)).toHaveCount(0);
+
+    const card = dcard(page, d.number);
+    await expect(card).toBeVisible();
+    await expect(lane(page, "preparing")).toContainText("Delivery");
+    await expect(card).toContainText("Delivery");
+    await expect(card.getByRole("button", { name: /Agregar productos/ })).toBeVisible();
+    await expect(card.getByRole("button", { name: /Cancelar el pedido/ })).toBeVisible();
+    await expect(card.getByTestId("mark-ready")).toHaveCount(0);
   });
 });

@@ -320,9 +320,20 @@ export function DispatchBoard({ board, role, serverNow, sector = null, lanes, sh
               empty="Nada en la cocina ahora."
               className={grid3 ? "order-3 xl:order-1" : ""}
             >
-              {board.preparing.map((o) => (
-                <PreparingCard key={o.id} order={o} now={now} canEditTanda={canEditTanda} canMark={o.fulfillment === "delivery" ? caps.canControlDelivery : caps.canControlCounter} />
-              ))}
+              {board.preparing.map((o) => {
+                const delivery = o.fulfillment === "delivery";
+                return (
+                  <PreparingCard
+                    key={o.id}
+                    order={o}
+                    now={now}
+                    canEditTanda={canEditTanda}
+                    canMarkReady={delivery ? caps.canControlDelivery : caps.canControlCounter}
+                    canAddProducts={caps.canEditContent}
+                    canCancel={delivery ? caps.canCancelDelivery : caps.canControlCounter}
+                  />
+                );
+              })}
             </Lane>
           )}
 

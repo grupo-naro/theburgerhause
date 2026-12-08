@@ -16,7 +16,18 @@ import { CancelOrderControl } from "./cancel-dialog";
 import { TandaField } from "./tanda-field";
 import { useCardAction } from "./use-card-action";
 
-type Props = { order: DispatchOrder; now: number; canMark: boolean; /** The role may write the tanda of a delivery order. */ canEditTanda?: boolean };
+type Props = {
+  order: DispatchOrder;
+  now: number;
+  /** Listo. */
+  canMarkReady: boolean;
+  /** Agregar productos. */
+  canAddProducts: boolean;
+  /** Cancelar pedido. */
+  canCancel: boolean;
+  /** The role may write the tanda of a delivery order. */
+  canEditTanda?: boolean;
+};
 
 /** Where the order goes, in one chip: LLAMADOR 7 (counter) / Delivery / Retiro. */
 export function DestinationChip({ order }: { order: DispatchOrder }) {
@@ -41,7 +52,7 @@ export function WhereLine({ order }: { order: DispatchOrder }) {
   return <p className="min-w-0 truncate text-base font-semibold text-ink">{text}</p>;
 }
 
-export function PreparingCard({ order, now, canMark, canEditTanda = false }: Props) {
+export function PreparingCard({ order, now, canMarkReady, canAddProducts, canCancel, canEditTanda = false }: Props) {
   const { exec, busy, error } = useCardAction();
   const router = useRouter();
   const toast = useToast();
@@ -73,10 +84,10 @@ export function PreparingCard({ order, now, canMark, canEditTanda = false }: Pro
           <AddonBlock orderId={order.id} addons={order.addons} onChanged={() => router.refresh()} />
         </div>
       )}
-      {canMark && (
+      {(canMarkReady || canAddProducts || canCancel) && (
         <div className="mt-4">
           {error && <CardError>{error}</CardError>}
-          {canEdit && (
+          {canAddProducts && canEdit && (
             <BigButton
               tone="ghost"
               data-testid="add-products"
@@ -88,6 +99,7 @@ export function PreparingCard({ order, now, canMark, canEditTanda = false }: Pro
               Agregar productos
             </BigButton>
           )}
+          {canMarkReady && (
           <BigButton
             tone="green"
             data-testid="mark-ready"
@@ -105,7 +117,8 @@ export function PreparingCard({ order, now, canMark, canEditTanda = false }: Pro
           >
             Listo
           </BigButton>
-          <CancelOrderControl order={order} disabled={busy} />
+          )}
+          {canCancel && <CancelOrderControl order={order} disabled={busy} />}
         </div>
       )}
       {adding && (
