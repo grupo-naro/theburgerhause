@@ -32,6 +32,8 @@ const STAFF3: Role[] = ["cajera", "encargada_delivery", "admin", "encargado"];
 const KITCHEN: Role[] = ["cocina", "cajera", "encargada_delivery", "admin", "encargado"];
 /** The counter TV (/pantalla): the `cocina` user is its login; every staff role can open it. */
 const COUNTER_TV: Role[] = ["cocina", "cajera", "encargada_delivery", "encargado", "admin"];
+/** The read-only stock list: managers and the TV login; cashier and delivery manager do not see stock. */
+const STOCK_VIEW: Role[] = ["cocina", "encargado", "admin"];
 const DELIVERY: Role[] = ["encargada_delivery", "admin", "encargado"];
 const COUNTER: Role[] = ["cajera", "admin", "encargado"];
 
@@ -225,8 +227,8 @@ export const SURFACE: Record<string, Entry> = {
   },
   ["page:src/app/(staff)/stock/page.tsx"]: {
     access: "staff",
-    roles: COUNTER_TV,
-    note: "Read-only stock balances (no loading controls); the loading actions stay admin/encargado.",
+    roles: STOCK_VIEW,
+    note: "Read-only stock balances (no loading controls); the loading actions stay admin/encargado. Not for cajera / encargada_delivery.",
     tests: ["e2e/stock-alert.spec.ts"],
   },
   ["page:src/app/(staff)/delivery/page.tsx"]: { access: "staff", roles: DELIVERY, note: "Delivery workspace.", tests: ["e2e/delivery-workspace.spec.ts"] },

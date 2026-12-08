@@ -12,9 +12,12 @@ export const metadata = { title: "Stock · The Burger House 828" };
 
 const TONE = { ok: "success", poco: "warning", agotado: "danger" } as const;
 
-/** Read-only stock for every staff role: balances and status, NO loading controls (those live in the admin area). */
+/**
+ * Read-only stock for the managers and the TV login: balances and status, NO loading controls (those live in the
+ * admin area). Cashier and delivery manager do not see stock at all (they are sent to their own screen).
+ */
 async function StockPage() {
-  const session = await requireSessionOrRedirect(["cajera", "encargada_delivery", "cocina", "encargado", "admin"], "/stock");
+  const session = await requireSessionOrRedirect(["cocina", "encargado", "admin"], "/stock");
   const items = (await listStockItems(getDb())).filter((i) => i.active);
   return (
     <StaffShell session={session}>

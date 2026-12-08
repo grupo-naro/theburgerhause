@@ -44,11 +44,13 @@ export async function StaffShell({ session, ownsOrderAlert = false, children }: 
   // (nav badge always, beep/title only when the page has no alert of its own: never two beeps).
   const ownSector = session.user.role === "cajera" ? "mostrador" : session.user.role === "encargada_delivery" ? "delivery" : null;
   const sector = ownSector !== null && session.stationKind === ownSector ? ownSector : null;
+  // The stock shortage strip is not shown to the cashier and the delivery manager (no stock on their screens).
+  const showShortages = session.user.role !== "cajera" && session.user.role !== "encargada_delivery";
   // The delay panel is for the STAFF3 roles; cocina (the TV login) never sees it.
   const [waiting, delay, shortages] = await Promise.all([
     sector === null ? Promise.resolve([]) : listPendingApproval(getDb(), { sector, channel: "web" }),
     session.user.role === "cocina" ? Promise.resolve(null) : loadDelayChip(),
-    loadShortages(),
+    showShortages ? loadShortages() : Promise.resolve([]),
   ]);
   const badges = sector === null || waiting.length === 0 ? {} : { [sector === "mostrador" ? "/mostrador/pedidos" : "/delivery"]: waiting.length };
 

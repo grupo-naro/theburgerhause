@@ -121,9 +121,9 @@ la nueva la reemplaza.
 
 El **motivo es interno**: lo ve solo el personal, nunca el cliente.
 
-## Stock: aviso y lista
+## Bebidas sin stock
 
-Si aparece arriba la franja **Productos faltantes de stock (N)**, tocala: te dice qué falta y desde cuándo. Una bebida sin stock se pausa sola en **Venta** (figura "sin stock") y vuelve cuando el encargado repone. Podés ver los saldos en **Stock** del menú (solo lectura: no se carga nada desde ahí).
+En tus pantallas no hay stock (ni la pantalla **Stock** ni la franja de faltantes: eso lo manejan el encargado y el administrador). Lo único que vas a ver: una bebida que se quedó sin stock figura **"sin stock"** en **Venta** y no se puede agregar; vuelve sola cuando el encargado repone.
 
 ## Si algo falla
 

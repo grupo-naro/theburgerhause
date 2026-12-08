@@ -40,7 +40,7 @@ Más abajo, en **Rendiciones cerradas**, ves los dos últimos días cerrados: la
 
 ## La alerta "Productos faltantes de stock"
 
-Todo el personal ve arriba una franja **Productos faltantes de stock (N)** cuando algo está en cero o por debajo del mínimo. Tocala y ves el detalle: artículo, cuánto queda y desde cuándo falta. Si no falta nada, la franja no aparece. El televisor del mostrador **no** la muestra.
+Vos y el administrador ven arriba una franja **Productos faltantes de stock (N)** cuando algo está en cero o por debajo del mínimo (la cajera y la encargada de delivery no ven stock: avisales vos si falta algo). Tocala y ves el detalle: artículo, cuánto queda y desde cuándo falta. Si no falta nada, la franja no aparece. El televisor del mostrador **no** la muestra.
 
 ## Cómo se pausa y vuelve una bebida
 

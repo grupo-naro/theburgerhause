@@ -9,7 +9,6 @@ describe("navLinksFor (role x station kind)", () => {
       ["/mostrador", "Venta"],
       ["/mostrador/pedidos", "Mostrador"],
       ["/pantalla", "Pantalla"],
-      ["/stock", "Stock"],
     ]);
   });
   it("encargada on a Delivery station: Gestión Delivery, Rendición and Pantalla", () => {
@@ -17,8 +16,12 @@ describe("navLinksFor (role x station kind)", () => {
       ["/delivery", "Gestión Delivery"],
       ["/delivery/rendicion", "Rendición"],
       ["/pantalla", "Pantalla"],
-      ["/stock", "Stock"],
     ]);
+  });
+  it("cashier and delivery manager do not get the Stock screen (only managers and the TV login do)", () => {
+    for (const [role, kind] of [["cajera", "mostrador"], ["cajera", null], ["encargada_delivery", "delivery"], ["encargada_delivery", null]] as const) {
+      expect(navLinksFor(role, kind).some((l) => l.href === "/stock"), role).toBe(false);
+    }
   });
   it("admin sees every workspace, the general views and Administración, whatever the station", () => {
     const expected = [
@@ -44,8 +47,8 @@ describe("navLinksFor (role x station kind)", () => {
     expect(expected.map((l) => l[1])).toEqual(expect.arrayContaining(["Venta", "Gestión Delivery", "Pantalla", "Administración"]));
   });
   it("staff without a station get the workspaces of their role (the pages send them to pick a station)", () => {
-    expect(links("cajera", null).map((l) => l[0])).toEqual(["/mostrador", "/mostrador/pedidos", "/pantalla", "/stock"]);
-    expect(links("encargada_delivery", null).map((l) => l[0])).toEqual(["/delivery", "/delivery/rendicion", "/pantalla", "/stock"]);
+    expect(links("cajera", null).map((l) => l[0])).toEqual(["/mostrador", "/mostrador/pedidos", "/pantalla"]);
+    expect(links("encargada_delivery", null).map((l) => l[0])).toEqual(["/delivery", "/delivery/rendicion", "/pantalla"]);
   });
   it("the counter screen link opens in a new tab and no link points at the old kitchen screen", () => {
     for (const [role, kind] of [["cajera", "mostrador"], ["encargada_delivery", "delivery"], ["admin", null], ["encargado", null], ["cocina", null]] as const) {

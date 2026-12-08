@@ -21,7 +21,7 @@ import {
   typePager,
 } from "./helpers/pos";
 import { shot, shotViewport } from "./helpers/shots";
-import { authFile } from "./helpers/users";
+import { authFile, USERS } from "./helpers/users";
 
 test.use({ storageState: authFile("cajera") });
 test.afterEach(releaseCounterState);
@@ -258,8 +258,8 @@ test.describe("laptop-1366x768", () => {
   });
 });
 
-// The "Productos faltantes de stock" strip is an expected feature: with it shown the POS must still fit without page scroll.
-test.describe("with the stock shortage strip shown", () => {
+// The "Productos faltantes de stock" strip (managers only: the cashier never sees it): with it shown the POS must still fit without page scroll.
+test.describe("with the stock shortage strip shown (encargado at the POS)", () => {
   const SHORT = "E2E Layout faltante";
   const cleanStrip = () => deleteStockItem(SHORT);
   test.afterEach(cleanStrip);
@@ -268,28 +268,39 @@ test.describe("with the stock shortage strip shown", () => {
     test.describe(`${size.name}`, () => {
       test.use({ viewport: { width: size.w, height: size.h } });
 
-      test(`the POS still fits the viewport at ${size.w}px`, async ({ page }) => {
+      test(`the POS still fits the viewport at ${size.w}px`, async ({ browser, baseURL }) => {
         await cleanStrip();
         const [short] = await db().insert(s.stockItems).values({ name: SHORT, kind: "materia_prima", unit: "kg", minQty: 10000, quantity: 1000 }).returning();
         await db().insert(s.stockMovements).values({ itemId: short.id, kind: "ajuste_inicial", qtyDelta: 1000, businessDate: sql`current_date` });
-        await openPos(page);
-        await expect(page.getByTestId("stock-alert")).toBeVisible();
-        expect(await noHorizontalOverflow(page)).toBe(true);
-        expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
+        // A fresh encargado session on Mostrador 1 (the shared encargado session has no station and must keep it that way).
+        const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: test.info().project.use.extraHTTPHeaders });
+        const page = await context.newPage();
+        try {
+          await page.setViewportSize({ width: size.w, height: size.h });
+          await page.goto("/login");
+          await page.getByLabel("Usuario").fill(USERS.encargado.username);
+          await page.getByLabel("Contraseña").fill(USERS.encargado.password);
+          await page.getByRole("button", { name: "Ingresar" }).click();
+          await expect(page).toHaveURL(/\/mostrador$/);
+          await page.goto("/estacion");
+          await page.getByRole("button", { name: /Mostrador 1/ }).click();
+          await openPos(page);
+          await expect(page.getByTestId("stock-alert")).toBeVisible();
+          expect(await noHorizontalOverflow(page)).toBe(true);
+          expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
+        } finally {
+          await context.close();
+        }
       });
     });
   }
 });
 
-// The "pedidos de la app por aprobar" strip: with it shown (alone or with the stock strip) the POS must still fit,
+// The "pedidos de la app por aprobar" strip: with it shown the POS must still fit,
 // so the charge button never drops below the fold while an app order waits.
 test.describe("with the pending app orders strip shown", () => {
-  const SHORT = "E2E Layout faltante banner";
   test.beforeEach(parkPendingOrders);
-  test.afterEach(async () => {
-    await deleteStockItem(SHORT);
-    await parkPendingOrders();
-  });
+  test.afterEach(parkPendingOrders);
 
   for (const size of SIZES.filter((z) => z.w >= 1024)) {
     test.describe(`${size.name}`, () => {
@@ -300,16 +311,6 @@ test.describe("with the pending app orders strip shown", () => {
         await openPos(page);
         await expect(page.getByTestId("pending-app-banner")).toBeVisible();
         expect(await noHorizontalOverflow(page)).toBe(true);
-        expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
-      });
-
-      test(`the POS still fits with both strips at ${size.w}px`, async ({ page }) => {
-        await placeRetiroOrder({ paymentMethod: "cash" });
-        const [short] = await db().insert(s.stockItems).values({ name: SHORT, kind: "materia_prima", unit: "kg", minQty: 10000, quantity: 1000 }).returning();
-        await db().insert(s.stockMovements).values({ itemId: short.id, kind: "ajuste_inicial", qtyDelta: 1000, businessDate: sql`current_date` });
-        await openPos(page);
-        await expect(page.getByTestId("pending-app-banner")).toBeVisible();
-        await expect(page.getByTestId("stock-alert")).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
       });
     });

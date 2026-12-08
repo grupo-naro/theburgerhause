@@ -98,7 +98,7 @@ delivery orders as the encargada at Delivery 1 and takeaway ones as the cajera a
 | `admin-stock.spec.ts` | The stock screens (390 and 360 px, `@mobile`): create articles with initial stock, list states, link a drink to a product, reponer, consumo (decimals, double tap does not duplicate), editable history, negative confirmation, and `/admin/stock` refused by URL to other roles. |
 | `admin-encargado.spec.ts` | Encargado role: admin sidebar and drawer without Usuarios / Estaciones / Ajustes, direct URLs refused. |
 | `stock-sales.spec.ts` | A drink that ran out: web checkout does not create the order and says so; the POS tile says "Sin stock" and nothing is charged. |
-| `stock-alert.spec.ts` | "Productos faltantes de stock (N)" strip live for cashier and delivery manager (detail, cleared on restock), read-only `/stock`, the `/pantalla` TV never showing the alert, phone layout. |
+| `stock-alert.spec.ts` | "Productos faltantes de stock (N)" strip live for the managers (detail, cleared on restock), read-only `/stock`, cashier and delivery manager see no stock at all (no strip, no link, `/stock` sends them home), the `/pantalla` TV never showing the alert, phone layout. |
 
 ## Old kitchen screen
 

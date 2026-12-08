@@ -32,7 +32,7 @@ test.describe("cashier", () => {
     await page.goto("/mostrador/pedidos");
     await expect(page.getByRole("status").filter({ hasText: "En vivo" })).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Secciones" });
-    await expect(nav.getByRole("link")).toHaveText(["Venta", "Mostrador", "Pantalla", "Stock"]);
+    await expect(nav.getByRole("link")).toHaveText(["Venta", "Mostrador", "Pantalla"]);
     await expect(nav.getByRole("link", { name: "Mostrador", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("station-name")).toHaveText("Estación: Mostrador 1");
 
@@ -189,7 +189,7 @@ test.describe("delivery manager", () => {
     await page.goto("/delivery");
     await expect(page.getByTestId("station-name")).toHaveText("Estación: Delivery 1");
     const nav = page.getByRole("navigation", { name: "Secciones" });
-    await expect(nav.getByRole("link")).toHaveText(["Gestión Delivery", "Rendición", "Pantalla", "Stock"]);
+    await expect(nav.getByRole("link")).toHaveText(["Gestión Delivery", "Rendición", "Pantalla"]);
     await expect(nav.getByRole("link", { name: "Gestión Delivery" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "Gestión Delivery", exact: true })).toBeAttached();
 

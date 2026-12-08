@@ -9,7 +9,7 @@ const DELIVERY: NavLink = { href: "/delivery", label: "Gestión Delivery" };
 const RENDICION: NavLink = { href: "/delivery/rendicion", label: "Rendición" };
 /** The counter TV (orders in preparation / ready), fullscreen in its own tab. Replaced the old "Cocina" link. */
 const PANTALLA: NavLink = { href: "/pantalla", label: "Pantalla", newTab: true };
-/** Read-only stock balances for every staff role (loading lives in the admin area). */
+/** Read-only stock balances for the managers and the TV login (loading lives in the admin area); cashier and delivery manager do not get it. */
 const STOCK: NavLink = { href: "/stock", label: "Stock" };
 const GENERAL_CAJA: NavLink = { href: "/caja", label: "Vista general" };
 const GENERAL_DESPACHO: NavLink = { href: "/despacho", label: "Tablero general" };
@@ -39,5 +39,5 @@ export function navLinksFor(role: Role, stationKind: StationKindName | null): Na
   if (isManager(role)) return [...MOSTRADOR_WORKSPACE, ...DELIVERY_WORKSPACE, PANTALLA, STOCK, GENERAL_CAJA, GENERAL_DESPACHO, ADMIN];
   const own = role === "cajera" ? "mostrador" : "delivery";
   if (stationKind !== null && stationKind !== own) return [CHANGE_STATION];
-  return [...(own === "mostrador" ? MOSTRADOR_WORKSPACE : DELIVERY_WORKSPACE), PANTALLA, STOCK];
+  return [...(own === "mostrador" ? MOSTRADOR_WORKSPACE : DELIVERY_WORKSPACE), PANTALLA];
 }
