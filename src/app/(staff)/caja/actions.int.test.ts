@@ -169,7 +169,7 @@ describe("approveOrderAction", () => {
       ok: false,
       code: "INVALID_TRANSITION",
     });
-    expect(await jobs()).toHaveLength(2); // takeaway at Mostrador: kitchen + customer tickets, not printed twice
+    expect(await jobs()).toHaveLength(1); // takeaway at Mostrador: only the customer ticket, not printed twice
   });
 });
 
@@ -231,14 +231,13 @@ describe("reprintOrderAction", () => {
     as("admin", fx.otherStationId);
     // A Delivery station never prints (the client-sent stationId is ignored): refused, nothing written.
     expect(await reprintOrderAction({ orderId: o.id, which: "customer", stationId: fx.stationId } as never)).toMatchObject({ ok: false, code: "NO_PRINTER_STATION" });
-    expect(await jobs()).toHaveLength(2);
+    expect(await jobs()).toHaveLength(1);
     as("admin", fx.stationId);
     expect(await reprintOrderAction({ orderId: o.id, which: "customer" })).toMatchObject({ ok: true });
     const all = await jobs();
-    expect(all).toHaveLength(3); // the takeaway approval printed kitchen + customer; the reprint adds the customer ticket only
-    expect(all[0]).toMatchObject({ type: "kitchen", stationId: fx.stationId });
+    expect(all).toHaveLength(2); // the takeaway approval printed the customer ticket; the reprint adds another one
+    expect(all[0]).toMatchObject({ type: "customer", stationId: fx.stationId });
     expect(all[1]).toMatchObject({ type: "customer", stationId: fx.stationId });
-    expect(all[2]).toMatchObject({ type: "customer", stationId: fx.stationId });
   });
 
   it("bad `which` -> VALIDATION; pending order -> INVALID_TRANSITION", async () => {

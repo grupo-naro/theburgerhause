@@ -10,6 +10,8 @@ import { approveOrder } from "./approve-order";
 import { rejectOrder } from "./reject-order";
 import { DELIVERY_STATION_NO_PRINT_MESSAGE } from "./print-kinds";
 import { reprintAddonTicket, reprintOrder } from "./reprint";
+import { loadPrintableOrder } from "./print-jobs";
+import { renderKitchenTicket } from "@/domain/print-document";
 
 const db = () => testDb();
 let fx: Fx;
@@ -21,6 +23,7 @@ const approved = async (fulfillment: "delivery" | "takeaway" = "delivery", at: n
   await approveOrder(db(), { sector: null, orderId: o.id, userId: fx.userId, stationId: at, paymentVerified: true });
   return o;
 };
+const printableOf = (orderId: number) => db().transaction((tx) => loadPrintableOrder(tx, orderId));
 const jobs = (orderId: number) =>
   db().select().from(s.printJobs).where(eq(s.printJobs.orderId, orderId)).orderBy(s.printJobs.id);
 const events = (orderId: number) =>
@@ -33,20 +36,20 @@ beforeEach(async () => {
 afterAll(closeDb);
 
 describe("reprintOrder", () => {
-  it("both: customer + delivery as before (NO kitchen ticket), NEW jobs for the CURRENT station, payload re-rendered, event written", async () => {
+  it("both: customer + delivery (what the approval printed), NEW jobs for the CURRENT station, payload re-rendered, event written", async () => {
     const o = await approved();
     const r = await reprint(o.id, "both");
     if (!r.ok) throw new Error(r.message);
     const all = await jobs(o.id);
-    expect(all.slice(0, 3).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery"]); // the approval
-    expect(all).toHaveLength(5);
-    const fresh = all.slice(3);
+    expect(all.slice(0, 2).map((j) => j.type)).toEqual(["customer", "delivery"]); // the approval
+    expect(all).toHaveLength(4);
+    const fresh = all.slice(2);
     expect(fresh.map((j) => j.id)).toEqual(r.data.printJobIds);
     expect(fresh.map((j) => j.type)).toEqual(["customer", "delivery"]);
     for (const j of fresh) expect(j).toMatchObject({ stationId: fx.stationId, status: "pending", attempts: 0 });
-    expect(fresh[0].payload).toEqual(all[1].payload);
-    expect(fresh[1].payload).toEqual(all[2].payload);
-    expect(all.slice(0, 3).every((j) => j.stationId === fx.stationId)).toBe(true); // originals untouched
+    expect(fresh[0].payload).toEqual(all[0].payload);
+    expect(fresh[1].payload).toEqual(all[1].payload);
+    expect(all.slice(0, 2).every((j) => j.stationId === fx.stationId)).toBe(true); // originals untouched
     const evs = await events(o.id);
     expect(evs.at(-1)).toMatchObject({
       fromStatus: "en_preparacion",
@@ -60,7 +63,7 @@ describe("reprintOrder", () => {
     const o = await approved();
     await reprint(o.id, "delivery");
     await reprint(o.id, "customer");
-    const fresh = (await jobs(o.id)).slice(3);
+    const fresh = (await jobs(o.id)).slice(2);
     expect(fresh.map((j) => j.type)).toEqual(["delivery", "customer"]);
     expect(JSON.stringify(fresh[0].payload)).not.toContain('"logo"');
     expect(JSON.stringify(fresh[0].payload)).toContain("Av. Siempreviva 742");
@@ -79,7 +82,7 @@ describe("reprintOrder", () => {
       expect(fresh.map((j) => j.type)).toEqual(["kitchen"]);
       expect(fresh.map((j) => j.id)).toEqual(r.data.printJobIds);
       expect(fresh[0]).toMatchObject({ stationId: at, status: "pending", attempts: 0 });
-      expect(fresh[0].payload).toEqual(before[0].payload); // same comanda as the original one
+      expect(fresh[0].payload).toEqual(JSON.parse(JSON.stringify(renderKitchenTicket((await printableOf(o.id))!))));
       const k = JSON.stringify(fresh[0].payload);
       expect(k).toContain(`PEDIDO #${o.number}`);
       expect(k).toContain(fulfillment === "delivery" ? "DELIVERY" : "RETIRO");
@@ -88,12 +91,12 @@ describe("reprintOrder", () => {
     }
   });
 
-  it("at a Mostrador station 'both' is just the customer ticket (what an approval there prints, minus the kitchen)", async () => {
+  it("at a Mostrador station 'both' on a takeaway order is just the customer ticket (what its approval printed)", async () => {
     const o = await approved("takeaway", fx.stationId);
-    expect((await jobs(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer"]);
+    expect((await jobs(o.id)).map((j) => j.type)).toEqual(["customer"]);
     const r = await reprint(o.id, "both", { stationId: fx.stationId });
     if (!r.ok) throw new Error(r.message);
-    expect((await jobs(o.id)).slice(2).map((j) => j.type)).toEqual(["customer"]);
+    expect((await jobs(o.id)).slice(1).map((j) => j.type)).toEqual(["customer"]);
   });
 
   it("a delivery ticket only exists for delivery orders: takeaway and counter sales refuse it, writing nothing", async () => {
@@ -111,10 +114,10 @@ describe("reprintOrder", () => {
   it("goes to the CURRENT Mostrador station, not the approving one", async () => {
     const [m2] = await db().insert(s.stations).values({ name: "Mostrador 2", kind: "mostrador" }).returning({ id: s.stations.id });
     const o = await approved("delivery", fx.stationId);
-    expect((await jobs(o.id)).map((j) => [j.type, j.stationId])).toEqual([["kitchen", fx.stationId], ["customer", fx.stationId], ["delivery", fx.stationId]]);
+    expect((await jobs(o.id)).map((j) => [j.type, j.stationId])).toEqual([["customer", fx.stationId], ["delivery", fx.stationId]]);
     const r = await reprint(o.id, "both", { stationId: m2.id });
     if (!r.ok) throw new Error(r.message);
-    expect((await jobs(o.id)).slice(3).map((j) => [j.type, j.stationId])).toEqual([
+    expect((await jobs(o.id)).slice(2).map((j) => [j.type, j.stationId])).toEqual([
       ["customer", m2.id],
       ["delivery", m2.id],
     ]);
@@ -175,7 +178,7 @@ describe("reprintOrder", () => {
         message: "Elegí tu estación para imprimir",
       });
     }
-    expect(await jobs(o.id)).toHaveLength(3);
+    expect(await jobs(o.id)).toHaveLength(2);
     expect(await events(o.id)).toHaveLength(2);
   });
 
@@ -186,7 +189,7 @@ describe("reprintOrder", () => {
       expect(await reprint(o.id, which)).toMatchObject({ ok: false, code: "VALIDATION" });
     }
     expect(await reprint(-1, "both")).toMatchObject({ ok: false, code: "VALIDATION" });
-    expect(await jobs(o.id)).toHaveLength(3);
+    expect(await jobs(o.id)).toHaveLength(2);
   });
 
   it("notifies PRINT per job and ORDERS {event: updated} after commit", async () => {

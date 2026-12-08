@@ -228,27 +228,29 @@ describe("getPrintStateAction", () => {
     as("cajera");
     const a = await sell({ pagerNumber: 1 });
     const b = await sell({ pagerNumber: 2 });
-    expect(await getPrintStateAction({ orderId: a.orderId })).toEqual({ ok: true, data: { pending: 2, failed: 0, done: 0, failedKinds: [], pendingKinds: ["kitchen", "customer"] } });
+    expect(await getPrintStateAction({ orderId: a.orderId })).toEqual({ ok: true, data: { pending: 1, failed: 0, done: 0, failedKinds: [], pendingKinds: ["customer"] } });
     await testDb().update(s.printJobs).set({ status: "done" }).where(eq(s.printJobs.orderId, a.orderId));
-    expect(await getPrintStateAction({ orderId: a.orderId })).toEqual({ ok: true, data: { pending: 0, failed: 0, done: 2, failedKinds: [], pendingKinds: [] } });
-    expect(await getPrintStateAction({ orderId: b.orderId })).toEqual({ ok: true, data: { pending: 2, failed: 0, done: 0, failedKinds: [], pendingKinds: ["kitchen", "customer"] } });
+    expect(await getPrintStateAction({ orderId: a.orderId })).toEqual({ ok: true, data: { pending: 0, failed: 0, done: 1, failedKinds: [], pendingKinds: [] } });
+    expect(await getPrintStateAction({ orderId: b.orderId })).toEqual({ ok: true, data: { pending: 1, failed: 0, done: 0, failedKinds: [], pendingKinds: ["customer"] } });
   });
 
   it("counts printing as pending and an unhandled failure as failed", async () => {
     as("cajera");
     const a = await sell();
-    expect(a.printJobIds).toHaveLength(2); // a counter sale prints the kitchen comanda, then the customer ticket
-    const [, customer] = a.printJobIds;
+    expect(a.printJobIds).toHaveLength(1); // a counter sale prints only the customer ticket (it goes through the kitchen)
+    const [customer] = a.printJobIds;
+    await testDb().insert(s.printJobs).values({ orderId: a.orderId, stationId: fx.stationId, type: "kitchen", status: "pending", payload: {} } as never);
     await testDb().insert(s.printJobs).values({ orderId: a.orderId, stationId: fx.stationId, type: "delivery", status: "printing", payload: {} } as never);
     await testDb().update(s.printJobs).set({ status: "failed", attempts: 3 }).where(eq(s.printJobs.id, customer));
-    expect(await getPrintStateAction({ orderId: a.orderId })).toEqual({ ok: true, data: { pending: 2, failed: 1, done: 0, failedKinds: ["customer"], pendingKinds: ["kitchen", "delivery"] } }); // kitchen pending + a printing job; the customer ticket failed
+    expect(await getPrintStateAction({ orderId: a.orderId })).toEqual({ ok: true, data: { pending: 2, failed: 1, done: 0, failedKinds: ["customer"], pendingKinds: ["kitchen", "delivery"] } }); // a kitchen reprint pending + a printing job; the customer ticket failed
   });
 
   it("a failure superseded by a later job (reprint) no longer counts", async () => {
     as("cajera");
     const a = await sell();
-    const [, customer] = a.printJobIds;
+    const [customer] = a.printJobIds;
     await testDb().update(s.printJobs).set({ status: "failed", attempts: 3 }).where(eq(s.printJobs.id, customer));
+    expect(await getPrintStateAction({ orderId: a.orderId })).toMatchObject({ ok: true, data: { failed: 1 } });
     await testDb().insert(s.printJobs).values({ orderId: a.orderId, stationId: fx.stationId, type: "customer", status: "pending", payload: {} } as never);
     expect(await getPrintStateAction({ orderId: a.orderId })).toMatchObject({ ok: true, data: { failed: 0 } });
   });
@@ -256,11 +258,12 @@ describe("getPrintStateAction", () => {
   it("failedKinds lists exactly the unhandled failed kinds (kitchen first); a later job of the same kind clears only that kind", async () => {
     as("cajera");
     const a = await sell();
-    const [kitchen, customer] = a.printJobIds;
+    const [customer] = a.printJobIds;
     const fail = (id: number) => testDb().update(s.printJobs).set({ status: "failed", attempts: 3 }).where(eq(s.printJobs.id, id));
     const add = (type: "kitchen" | "customer", status: "pending" | "done") =>
-      testDb().insert(s.printJobs).values({ orderId: a.orderId, stationId: fx.stationId, type, status, payload: {} } as never);
-    await fail(kitchen);
+      testDb().insert(s.printJobs).values({ orderId: a.orderId, stationId: fx.stationId, type, status, payload: {} } as never).returning({ id: s.printJobs.id });
+    const [kitchenReprint] = await add("kitchen", "pending"); // an explicit kitchen reprint (a sale prints no comanda of its own)
+    await fail(kitchenReprint.id);
     expect(await getPrintStateAction({ orderId: a.orderId })).toMatchObject({ ok: true, data: { failed: 1, failedKinds: ["kitchen"], pendingKinds: ["customer"] } });
     await fail(customer);
     expect(await getPrintStateAction({ orderId: a.orderId })).toMatchObject({ ok: true, data: { failed: 2, failedKinds: ["kitchen", "customer"], pendingKinds: [] } });

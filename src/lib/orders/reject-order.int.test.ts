@@ -90,7 +90,7 @@ describe("rejectOrder", () => {
       const js = await jobs();
       if (a.ok) {
         expect(row.status).toBe("en_preparacion");
-        expect(js).toHaveLength(3); // approved at the Mostrador station: kitchen + customer + delivery tickets
+        expect(js).toHaveLength(2); // approved at the Mostrador station: customer + delivery tickets
         expect(r).toMatchObject({ ok: false, code: "INVALID_TRANSITION" });
       } else {
         expect(row.status).toBe("cancelado");

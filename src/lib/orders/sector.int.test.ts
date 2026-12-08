@@ -109,12 +109,12 @@ describe("queries filter by sector", () => {
     await approve(d.id);
     await approve(t.id);
     await db().update(s.printJobs).set({ status: "failed", error: "sin papel" });
-    // The delivery order printed kitchen + customer + delivery here, the takeaway one kitchen + customer.
+    // The delivery order printed customer + delivery here, the takeaway one only the customer ticket.
     const orderIds = async (sector: "delivery" | "mostrador") => [...new Set((await listFailedPrintJobs(db(), fx.stationId, { sector })).map((j) => j.orderId))];
     expect(await orderIds("delivery")).toEqual([d.id]);
     expect((await orderIds("mostrador")).sort()).toEqual([d.id, t.id].sort()); // the cashier owns every print alert (delivery orders print at her station)
-    expect(await listFailedPrintJobs(db(), fx.stationId)).toHaveLength(5);
-    expect(await listFailedPrintJobs(db(), undefined, { sector: "delivery" })).toHaveLength(3);
+    expect(await listFailedPrintJobs(db(), fx.stationId)).toHaveLength(3);
+    expect(await listFailedPrintJobs(db(), undefined, { sector: "delivery" })).toHaveLength(2);
   });
 });
 
@@ -140,7 +140,7 @@ describe("cores reject the wrong sector BEFORE any write; admin (no sector) is e
     expect(await approve(d.id, null, fx.otherStationId)).toMatchObject({ ok: false, code: "NO_PRINTER_STATION" });
     expect(await approve(d.id, null, fx.stationId)).toMatchObject({ ok: true });
     const jobs = await db().select().from(s.printJobs).where(eq(s.printJobs.orderId, d.id));
-    expect(jobs.map((j) => j.type)).toEqual(["kitchen", "customer", "delivery"]);
+    expect(jobs.map((j) => j.type)).toEqual(["customer", "delivery"]);
     expect(jobs.every((j) => j.stationId === fx.stationId)).toBe(true);
   });
 
@@ -225,7 +225,7 @@ describe("station header failed-print count is scoped like the workspace list", 
     await db().update(s.printJobs).set({ status: "failed", error: "sin papel" });
     const own = await getStationHeader(db(), fx.stationId, "mostrador");
     expect(own?.failedCount).toBe((await listFailedPrintJobs(db(), fx.stationId, { sector: "mostrador" })).length);
-    expect(own?.failedCount).toBe(5); // delivery order (3 tickets) + takeaway (2)
-    expect((await getStationHeader(db(), fx.stationId, null))?.failedCount).toBe(5); // admin: the station's own jobs, all of them (3 for the delivery order, 2 for the takeaway one)
+    expect(own?.failedCount).toBe(3); // delivery order (2 tickets) + takeaway (1)
+    expect((await getStationHeader(db(), fx.stationId, null))?.failedCount).toBe(3); // admin: the station's own jobs, all of them (2 for the delivery order, 1 for the takeaway one)
   });
 });

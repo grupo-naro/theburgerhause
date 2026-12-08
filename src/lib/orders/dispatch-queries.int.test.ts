@@ -88,7 +88,7 @@ describe("getDispatchBoard", () => {
     expect(dto.total).toBeGreaterThan(0);
     expect(dto.items.length).toBeGreaterThan(0);
     expect(JSON.stringify(dto.items)).toContain("SIN CHEDDAR");
-    expect(dto.printState).toEqual({ pending: 3, failed: 0, done: 0 }); // approved at a Mostrador station (test helper): kitchen + customer + delivery tickets
+    expect(dto.printState).toEqual({ pending: 2, failed: 0, done: 0 }); // approved at a Mostrador station (test helper): customer + delivery tickets
     expect(JSON.parse(JSON.stringify(dto))).toEqual(dto);
   });
 

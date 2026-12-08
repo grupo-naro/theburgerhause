@@ -5,12 +5,12 @@ const web = (fulfillment: "delivery" | "takeaway") => ({ channel: "web" as const
 const counter = { channel: "counter" as const, fulfillment: "takeaway" as const };
 
 describe("defaultPrintKinds (what an approval/sale prints at the counter)", () => {
-  it("web delivery order: kitchen first, then the customer ticket, then the delivery ticket", () => {
-    expect(defaultPrintKinds(web("delivery"))).toEqual(["kitchen", "customer", "delivery"]);
+  it("web delivery order: the customer ticket (it goes through the kitchen) then the delivery ticket; no kitchen comanda", () => {
+    expect(defaultPrintKinds(web("delivery"))).toEqual(["customer", "delivery"]);
   });
-  it("takeaway and counter orders have no delivery ticket", () => {
-    expect(defaultPrintKinds(web("takeaway"))).toEqual(["kitchen", "customer"]);
-    expect(defaultPrintKinds(counter)).toEqual(["kitchen", "customer"]);
+  it("takeaway and counter orders: only the customer ticket", () => {
+    expect(defaultPrintKinds(web("takeaway"))).toEqual(["customer"]);
+    expect(defaultPrintKinds(counter)).toEqual(["customer"]);
   });
 });
 
@@ -28,7 +28,7 @@ describe("resolvePrintKinds (reprint)", () => {
     expect(resolvePrintKinds("delivery", web("delivery"))).toEqual(["delivery"]);
     expect(resolvePrintKinds("delivery", web("takeaway"))).toBeNull();
   });
-  it("both = customer + delivery as before: the default WITHOUT the kitchen ticket", () => {
+  it("both = customer + delivery (the same as an approval prints)", () => {
     expect(resolvePrintKinds("both", web("delivery"))).toEqual(["customer", "delivery"]);
     expect(resolvePrintKinds("both", web("takeaway"))).toEqual(["customer"]);
     expect(resolvePrintKinds("both", counter)).toEqual(["customer"]);
