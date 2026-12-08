@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import * as s from "../src/db/schema";
 import { noHorizontalOverflow } from "./helpers/checkout";
-import { countEventSources, failPrintJob, markJobsDone, openDelivery, openRetiro, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, recentRow, setStationSeen } from "./helpers/caja";
+import { countEventSources, failPrintJob, markJobsDone, openRetiro, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, recentRow, setStationSeen } from "./helpers/caja";
 import { db } from "./helpers/db";
 import { shot, shotViewport } from "./helpers/shots";
 import { authFile } from "./helpers/users";
@@ -132,7 +132,7 @@ test.describe("cashier", () => {
 async function boardChecks(
   page: Page,
   label: string,
-  workspace: "retiro" | "delivery",
+  workspace: "retiro",
   o: { urgent: { id: number; number: number }; transfer: { id: number; number: number }; longOne: { id: number; number: number } },
 ) {
   for (const x of [o.urgent, o.transfer, o.longOne]) await expect(orderCard(page, x.number)).toBeVisible();
@@ -160,19 +160,18 @@ async function boardChecks(
   // Recientes + failed alert: approve one order, fail its first print job.
   await orderCard(page, o.longOne.number).getByTestId("approve").click();
   await expect(orderCard(page, o.longOne.number)).toHaveCount(0);
-  if (workspace === "delivery") await page.getByTestId("tab-recent").click();
   const row = recentRow(page, o.longOne.number);
   if (label === "tablet") {
     await page.getByRole("button", { name: "Mostrar" }).click();
   }
   await expect(row).toBeVisible();
   const jobs = await printJobsOf(o.longOne.id);
-  // Delivery station: kitchen + customer + dispatch ticket; Mostrador station: kitchen + customer.
-  expect(jobs.map((j) => j.type)).toEqual(workspace === "delivery" ? ["kitchen", "customer", "delivery"] : ["kitchen", "customer"]);
+  // Mostrador station: kitchen + customer.
+  expect(jobs.map((j) => j.type)).toEqual(["kitchen", "customer"]);
   try {
-    await failPrintJob((jobs.find((j) => j.type === "delivery") ?? jobs.find((j) => j.type === "customer")!).id, "La impresora no responde (sin papel o desconectada)");
+    await failPrintJob(jobs.find((j) => j.type === "customer")!.id, "La impresora no responde (sin papel o desconectada)");
     await expect(page.getByTestId("failed-print-alert")).toBeVisible();
-    await expect(page.getByTestId("failed-print")).toContainText(workspace === "delivery" ? "Ticket delivery:" : "Ticket cliente:");
+    await expect(page.getByTestId("failed-print")).toContainText("Ticket cliente:");
     expect(await noHorizontalOverflow(page)).toBe(true);
     await page.evaluate(() => window.scrollTo(0, 0));
     await shot(page, `${workspace}-failed-and-recientes-${label}`);
@@ -206,67 +205,10 @@ test.describe("delivery manager", () => {
     await page.goto("/despacho/rendicion");
     await expect(page).toHaveURL(/\/delivery\/rendicion$/);
   });
-
-  for (const [label, viewport] of VIEWPORTS) {
-    test(`Gestión Delivery at ${label}: no horizontal overflow and screenshots of every state`, async ({ page }) => {
-      await page.setViewportSize(viewport);
-      await parkPendingOrders();
-      const urgent = await placeDeliveryOrder({ paymentMethod: "cash", unitNote: "Sin sal, por favor" });
-      const transfer = await placeDeliveryOrder({ paymentMethod: "transfer" });
-      const longOne = await placeDeliveryOrder({
-        paymentMethod: "cash",
-        address: "Avenida del Libertador General San Martín 4567, piso 12, departamento B, torre norte",
-        crossStreets: "Entre Dr. Luis Agote y Presidente Roque Sáenz Peña",
-        notes: "Portón verde, tocar timbre 3 veces y esperar. Si no atienden llamar al WhatsApp del cliente antes de dejar el pedido.",
-        unitNote: "Hamburguesa bien cocida y sin pepinos, el pan bien tostado",
-      });
-      await backdate(urgent.id, 12);
-      await backdate(transfer.id, 6);
-
-      await openDelivery(page);
-      await boardChecks(page, label, "delivery", { urgent, transfer, longOne });
-    });
-  }
-});
-
-test.describe("delivery manager reprint", () => {
-  test.use({ storageState: authFile("encargada") });
-
-  test("Reimprimir on a delivery order offers customer, delivery and both tickets, each queuing exactly its jobs", async ({ page }) => {
-    await parkPendingOrders();
-    const o = await placeDeliveryOrder({ paymentMethod: "cash" });
-    await openDelivery(page);
-    await orderCard(page, o.number).getByTestId("approve").click();
-    await expect(orderCard(page, o.number)).toHaveCount(0);
-    await page.getByTestId("tab-recent").click();
-    const row = recentRow(page, o.number);
-    await expect(row).toBeVisible();
-    try {
-      expect((await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery"]);
-      const open = () => row.getByRole("button", { name: `Reimprimir pedido #${o.number}` }).click();
-      await open();
-      const menu = row.getByRole("group", { name: "Qué reimprimir" });
-      await expect(menu.getByRole("button")).toHaveText(["Ticket cliente", "Ticket delivery", "Cliente + delivery", "Ticket cocina"]);
-      await shotViewport(page, "delivery-reprint-menu");
-      await menu.getByRole("button", { name: "Ticket delivery" }).click();
-      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery", "delivery"]);
-      await open();
-      await menu.getByRole("button", { name: "Ticket cliente" }).click();
-      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery", "delivery", "customer"]);
-      await open();
-      await menu.getByRole("button", { name: "Cliente + delivery" }).click(); // "both" = customer + delivery, NOT the kitchen comanda
-      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery", "delivery", "customer", "customer", "delivery"]);
-      await open();
-      await menu.getByRole("button", { name: "Ticket cocina" }).click();
-      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery", "delivery", "customer", "customer", "delivery", "kitchen"]);
-    } finally {
-      await markJobsDone(o.id);
-    }
-  });
 });
 
 test.describe("reprint menu layout", () => {
-  test.use({ storageState: authFile("encargada") });
+  test.use({ storageState: authFile("cajera") });
 
   for (const [label, viewport] of [
     ["1280", { width: 1280, height: 800 }],
@@ -279,10 +221,9 @@ test.describe("reprint menu layout", () => {
       const o = await placeDeliveryOrder({ paymentMethod: "cash" });
       // A long name makes the header line wrap: the button drops to its own line.
       await db().update(s.orders).set({ customerName: "Maria de los Angeles Fernandez de Kirchner Gonzalez Pereyra" }).where(eq(s.orders.id, o.id));
-      await openDelivery(page);
+      await openRetiro(page);
       await orderCard(page, o.number).getByTestId("approve").click();
       await expect(orderCard(page, o.number)).toHaveCount(0);
-      await page.getByTestId("tab-recent").click();
       const mostrar = page.getByRole("button", { name: "Mostrar" });
       if (await mostrar.isVisible()) await mostrar.click();
       const row = recentRow(page, o.number);

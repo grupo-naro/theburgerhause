@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import { legacyRedirectTarget, parseTab, tabLanes, tabsFor } from "./workspaces";
 
 describe("tabsFor", () => {
-  it("Gestión Delivery: Por aprobar, En preparación, Listos / Despacho, En camino, Recientes", () => {
+  it("Gestión Delivery (logistics only): En preparación, Listos / Despacho, En camino, Recientes", () => {
     expect(tabsFor("delivery").map((t) => [t.id, t.label])).toEqual([
-      ["pending", "Por aprobar"],
       ["preparing", "En preparación"],
       ["ready", "Listos / Despacho"],
       ["enroute", "En camino"],
@@ -17,12 +16,13 @@ describe("tabsFor", () => {
 });
 
 describe("parseTab", () => {
-  it("accepts the sector's own tabs, falls back to pending for anything else", () => {
+  it("accepts the sector's own tabs, falls back to the default for anything else", () => {
     expect(parseTab("delivery", "enroute")).toBe("enroute");
     expect(parseTab("mostrador", "enroute")).toBe("pending"); // no tabs there: always the default
-    expect(parseTab("delivery", undefined)).toBe("pending");
-    expect(parseTab("delivery", ["ready", "recent"])).toBe("pending");
-    expect(parseTab("delivery", "__proto__")).toBe("pending");
+    expect(parseTab("delivery", undefined)).toBe("preparing");
+    expect(parseTab("delivery", "pending")).toBe("preparing"); // legacy link
+    expect(parseTab("delivery", ["ready", "recent"])).toBe("preparing");
+    expect(parseTab("delivery", "__proto__")).toBe("preparing");
   });
 });
 

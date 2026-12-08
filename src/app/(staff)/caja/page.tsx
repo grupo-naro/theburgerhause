@@ -28,6 +28,8 @@ async function CajaPage() {
         failed={failed}
         serverNow={now.toISOString()}
         hasStation={session.stationId !== null}
+        canReprint
+        alerts
       />
     </StaffShell>
   );

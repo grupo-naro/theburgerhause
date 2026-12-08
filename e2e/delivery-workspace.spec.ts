@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { audioContexts, beeps, openDelivery, orderCard, parkPendingOrders, placeDeliveryOrder, stubAudio } from "./helpers/caja";
+import { beeps, openDelivery, orderCard, parkPendingOrders, placeDeliveryOrder, stubAudio } from "./helpers/caja";
 import { assignInDb, cleanBoard, dcard, ensureCadet, lane, pingOrders, placeApproved, placeReady, runCleanups, tag } from "./helpers/despacho";
 import { authFile } from "./helpers/users";
 
-// Gestión Delivery: one workspace with tabs (Por aprobar, En preparación, Listos / Despacho, En camino, Recientes).
+// Gestión Delivery: one workspace with tabs (En preparación, Listos / Despacho, En camino, Recientes).
 test.use({ storageState: authFile("encargada") });
 test.beforeEach(async () => {
   await parkPendingOrders();
@@ -18,15 +18,16 @@ test("tabs: accessible tablist, deep links, unknown tab falls back, arrows move,
   await openDelivery(page);
   const list = page.getByRole("tablist");
   await expect(list).toBeVisible();
-  await expect(page.getByRole("tab")).toHaveText([/Por aprobar/, /En preparación/, /Listos \/ Despacho/, /En camino/, /Recientes/]);
-  await expect(page.getByRole("tab", { name: /Por aprobar/ })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel")).toHaveAttribute("data-tab", "pending");
+  await expect(page.getByRole("tab")).toHaveText([/En preparación/, /Listos \/ Despacho/, /En camino/, /Recientes/]);
+  await expect(page.getByRole("tab", { name: /Por aprobar/ })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /En preparación/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel")).toHaveAttribute("data-tab", "preparing");
 
   // Arrow keys move the selection (and wrap around).
-  await page.getByRole("tab", { name: /Por aprobar/ }).focus();
+  await page.getByRole("tab", { name: /En preparación/ }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: /En preparación/ })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tab", { name: /En preparación/ })).toBeFocused();
+  await expect(page.getByRole("tab", { name: /Listos/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: /Listos/ })).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("tab", { name: /Recientes/ })).toHaveAttribute("aria-selected", "true");
@@ -46,17 +47,18 @@ test("tabs: accessible tablist, deep links, unknown tab falls back, arrows move,
   await openDelivery(page, "ready");
   await expect(page.getByRole("tabpanel")).toHaveAttribute("data-tab", "ready");
   await page.goto("/delivery?tab=nonsense");
-  await expect(page.getByRole("tabpanel")).toHaveAttribute("data-tab", "pending");
+  await expect(page.getByRole("tabpanel")).toHaveAttribute("data-tab", "preparing");
   await page.goto("/delivery?tab=pickup"); // a lane of the other sector is not a tab here
-  await expect(page.getByRole("tabpanel")).toHaveAttribute("data-tab", "pending");
+  await expect(page.getByRole("tabpanel")).toHaveAttribute("data-tab", "preparing");
+  await page.goto("/delivery?tab=pending"); // the retired tab (old bookmarks) lands on preparation
+  await expect(page.getByRole("tabpanel")).toHaveAttribute("data-tab", "preparing");
 });
 
 test("each tab shows its own orders and the badges count them live", async ({ page }) => {
   const cadet = await ensureCadet(`Tabs ${tag()}`);
   await openDelivery(page);
   const pending = await placeDeliveryOrder({ paymentMethod: "cash" });
-  await expect(page.getByTestId("tab-pending-count")).toHaveText("1");
-  await expect(orderCard(page, pending.number)).toBeVisible();
+  await expect(page.getByTestId("tab-pending")).toHaveCount(0);
 
   const prep = await placeApproved({ paymentMethod: "cash" });
   const ready = await placeReady({ paymentMethod: "cash" });
@@ -98,24 +100,41 @@ test("a selection for the cadet survives switching tabs; the assign bar belongs 
   await expect(page.getByTestId("toast")).toContainText("2 pedidos en camino");
 });
 
-test("a new order is announced (title, beep) while the manager is on ANOTHER tab", async ({ page }) => {
+test("the delivery manager's screen is logistics only: no approvals, no reprint, no printer, no badge, no alert", async ({ page }) => {
   await stubAudio(page);
   await page.addInitScript(() => {
     window.localStorage.setItem("caja:sound", "on");
     document.hasFocus = () => false;
   });
-  await openDelivery(page, "enroute");
-  await page.mouse.click(5, 5); // a gesture unlocks the audio
-  await expect.poll(() => audioContexts(page)).toBe(1);
-  const before = await beeps(page);
+  const prep = await placeApproved({ paymentMethod: "cash" });
+  await openDelivery(page);
+  // Lands on En preparación: the approved order has Tanda, Listo and Cancelar pedido, but no content editing.
+  await expect(page.getByTestId("tab-preparing")).toHaveAttribute("aria-selected", "true");
+  const card = dcard(page, prep.number);
+  await expect(card).toBeVisible();
+  await expect(card.getByTestId("tanda-field")).toBeVisible();
+  await expect(card.getByTestId("mark-ready")).toBeVisible();
+  await expect(card.getByTestId("cancel-order")).toBeVisible();
+  await expect(card.getByTestId("add-products")).toHaveCount(0);
+  await expect(card.getByRole("button", { name: /Editar pedido/ })).toHaveCount(0);
 
+  // Recientes: no reprint.
+  await page.getByTestId("tab-recent").click();
+  await expect(page.getByTestId("recent-section")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Reimprimir/ })).toHaveCount(0);
+
+  // No printer indicator in the header.
+  await expect(page.getByTestId("printer-indicator")).toHaveCount(0);
+
+  // A pending web delivery order: no tab, no nav badge, no title change, no beep (the cashier approves).
+  await page.getByTestId("tab-enroute").click();
+  const before = await beeps(page);
   const o = await placeDeliveryOrder({ paymentMethod: "cash" });
-  await expect(page.getByTestId("tab-pending-count")).toHaveText("1");
-  await expect(page).toHaveTitle(/¡Nuevo pedido!|\(1\) Gestión Delivery/);
-  await expect.poll(() => beeps(page)).toBe(before + 1);
-  await expect(page.getByTestId("caja-announcer")).toHaveText(`Nuevo pedido #${o.number}`);
-  // Still on the other tab: the card is not shown there, but one click away.
+  await page.waitForTimeout(1500); // negative check: a live badge/alert would have arrived by now
+  await expect(page.getByTestId("tab-pending")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Secciones" }).getByTestId("nav-badge")).toHaveCount(0);
+  await expect(page).toHaveTitle(/^(?!.*Nuevo pedido)/);
+  expect(await beeps(page)).toBe(before);
+  await expect(page.getByTestId("caja-announcer")).not.toHaveText(`Nuevo pedido #${o.number}`);
   await expect(orderCard(page, o.number)).toHaveCount(0);
-  await page.getByTestId("tab-pending").click();
-  await expect(orderCard(page, o.number)).toBeVisible();
 });

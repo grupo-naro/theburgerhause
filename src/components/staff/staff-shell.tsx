@@ -36,6 +36,8 @@ async function loadDelayChip() {
  */
 export async function StaffShell({ session, ownsOrderAlert = false, children }: { session: AuthSession; ownsOrderAlert?: boolean; children: ReactNode }) {
   const station = session.stationId === null ? null : await getStationHeader(getDb(), session.stationId, isManager(session.user.role) ? null : session.stationKind);
+  // Delivery stations never print: no printer indicator and no heartbeat refresh (managers included).
+  const deliveryStation = session.stationKind === "delivery";
   const printer = station
     ? derivePrinterStatus({ lastSeenAt: station.lastSeenAt, failedCount: station.failedCount, now: new Date() })
     : null;
@@ -70,9 +72,9 @@ export async function StaffShell({ session, ownsOrderAlert = false, children }: 
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
           {sector !== null && !ownsOrderAlert && <ShellOrderAlert orders={waiting.map((o) => ({ id: o.id, number: o.number, createdAt: o.createdAt }))} />}
           {delay && <DelayPanel data={delay} />}
-          {printer && <PrinterIndicator status={printer} />}
+          {printer && !deliveryStation && <PrinterIndicator status={printer} />}
           <LiveRefresh large />
-          <PrinterHeartbeatRefresh />
+          {!deliveryStation && <PrinterHeartbeatRefresh />}
           <span data-testid="user-name" className="hidden text-base font-semibold text-ink 2xl:inline">
             {session.user.name}
           </span>

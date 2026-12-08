@@ -313,7 +313,6 @@ test.describe("layout of each workspace", () => {
         for (const tab of await page.getByRole("tab").all()) await expectTarget(tab, "tab");
 
         for (const [tab, label] of [
-          ["pending", "Por aprobar"],
           ["preparing", "En preparación"],
           ["ready", "Listos / Despacho"],
           ["enroute", "En camino"],

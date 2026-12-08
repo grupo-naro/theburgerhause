@@ -11,12 +11,11 @@ export type TabId = "pending" | "preparing" | "ready" | "enroute" | "recent";
 export type LaneId = "preparing" | "ready" | "pickup" | "enroute";
 export type Tab = { id: TabId; label: string };
 
-const PENDING: Tab = { id: "pending", label: "Por aprobar" };
 const PREPARING: Tab = { id: "preparing", label: "En preparación" };
 const RECENT: Tab = { id: "recent", label: "Recientes" };
 
 const TABS: Record<Sector, readonly Tab[]> = {
-  delivery: [PENDING, PREPARING, { id: "ready", label: "Listos / Despacho" }, { id: "enroute", label: "En camino" }, RECENT],
+  delivery: [PREPARING, { id: "ready", label: "Listos / Despacho" }, { id: "enroute", label: "En camino" }, RECENT],
   mostrador: [],
 };
 
@@ -24,10 +23,11 @@ export function tabsFor(sector: Sector): Tab[] {
   return [...TABS[sector]];
 }
 
-/** `?tab=` -> a tab of the sector (anything else, including repeated params, is the first tab). */
+/** `?tab=` -> a tab of the sector (anything else, including repeated params and the retired `pending`, is the default). */
 export function parseTab(sector: Sector, raw: string | string[] | undefined): TabId {
-  if (typeof raw !== "string") return "pending";
-  return TABS[sector].find((t) => t.id === raw)?.id ?? "pending";
+  const fallback: TabId = sector === "delivery" ? "preparing" : "pending";
+  if (typeof raw !== "string") return fallback;
+  return TABS[sector].find((t) => t.id === raw)?.id ?? fallback;
 }
 
 /** The dispatch lanes a tab shows (pending/recent show none: they are the cashier's part of the workspace). */

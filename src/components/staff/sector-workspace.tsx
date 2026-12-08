@@ -62,6 +62,8 @@ export function SectorWorkspace({ sector, role, initialTab, pending, recent, fai
         hasStation={hasStation}
         titleBase={title}
         stationNext={path}
+        canReprint
+        alerts
         between={<DispatchBoard board={board} role={role} serverNow={serverNow} sector={sector} manageTitle={false} />}
       />
     );
@@ -135,6 +137,8 @@ export function SectorWorkspace({ sector, role, initialTab, pending, recent, fai
           show={{ pending: tab === "pending", recent: tab === "recent" }}
           titleBase={title}
           stationNext={path}
+          canReprint={false}
+          alerts={false}
         />
         <DispatchBoard board={board} role={role} serverNow={serverNow} sector={sector} lanes={tabLanes(tab)} manageTitle={false} />
       </div>

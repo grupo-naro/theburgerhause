@@ -15,8 +15,8 @@ function paymentLine(o: CajaOrder): string {
   return o.paymentStatus === "paid" ? "Pagado" : "Cobro pendiente";
 }
 
-function RecentRow({ order, now }: { order: CajaOrder; now: number }) {
-  const chips = canReprint(order.status) ? printChips(order.printState) : [];
+function RecentRow({ order, now, reprintable }: { order: CajaOrder; now: number; reprintable: boolean }) {
+  const chips = reprintable && canReprint(order.status) ? printChips(order.printState) : [];
   return (
     <li data-testid="recent-row" data-order-number={order.number} className="rounded-xl border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -25,7 +25,7 @@ function RecentRow({ order, now }: { order: CajaOrder; now: number }) {
           <StatusChip status={order.status} />
           <span className="truncate font-semibold text-ink">{order.customerName ?? "Mostrador"}</span>
         </div>
-        {canReprint(order.status) && <ReprintMenu orderId={order.id} orderNumber={order.number} hasDeliveryTicket={hasDeliveryTicket(order)} />}
+        {reprintable && canReprint(order.status) && <ReprintMenu orderId={order.id} orderNumber={order.number} hasDeliveryTicket={hasDeliveryTicket(order)} />}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-muted">
         <span className="tabular-nums">
@@ -45,7 +45,7 @@ function RecentRow({ order, now }: { order: CajaOrder; now: number }) {
 }
 
 /** Last processed orders. Always open on desktop; a toggle on tablets/phones (collapsed by default). */
-export function RecentSection({ orders, now }: { orders: CajaOrder[]; now: number }) {
+export function RecentSection({ orders, now, canReprint: reprintable }: { orders: CajaOrder[]; now: number; canReprint: boolean }) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   return (
@@ -73,7 +73,7 @@ export function RecentSection({ orders, now }: { orders: CajaOrder[]; now: numbe
         ) : (
           <ul className="grid gap-3 xl:grid-cols-2">
             {orders.map((o) => (
-              <RecentRow key={o.id} order={o} now={now} />
+              <RecentRow key={o.id} order={o} now={now} reprintable={reprintable} />
             ))}
           </ul>
         )}

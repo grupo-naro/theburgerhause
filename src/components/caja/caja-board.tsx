@@ -27,6 +27,10 @@ type Props = {
   between?: React.ReactNode;
   /** Where the "Elegir estación" link comes back to. */
   stationNext?: string;
+  /** Recientes offers "Reimprimir" (the Delivery screen has no printer: false). */
+  canReprint: boolean;
+  /** New-order sound/title and the failed-print alert (the Delivery screen approves and prints nothing: false). */
+  alerts: boolean;
 };
 
 function NoStation({ next }: { next: string }) {
@@ -48,11 +52,11 @@ function NoStation({ next }: { next: string }) {
  * The Caja screen: live pending orders, the persistent failed-print alert and recent orders.
  * It does NOT open its own event stream: the staff shell's LiveRefresh re-renders the page.
  */
-export function CajaBoard({ pending, recent, failed, serverNow, hasStation, show, titleBase, between, stationNext = "/caja" }: Props) {
+export function CajaBoard({ pending, recent, failed, serverNow, hasStation, show, titleBase, between, stationNext = "/caja", canReprint, alerts }: Props) {
   const showPending = show?.pending ?? true;
   const showRecent = show?.recent ?? true;
   const now = useNow(serverNow);
-  const alert = useNewOrderAlert(pending, titleBase);
+  const alert = useNewOrderAlert(alerts ? pending : [], titleBase);
   // Orders another cashier handled first: kept on screen (frozen, with the reason) until dismissed.
   const [ghosts, setGhosts] = useState<ReadonlyMap<number, { order: CajaOrder; message: string }>>(new Map());
 
@@ -87,12 +91,12 @@ export function CajaBoard({ pending, recent, failed, serverNow, hasStation, show
   }, [pending, ghosts]);
   const resolved = useMemo(() => new Map([...ghosts].map(([id, g]) => [id, g.message])), [ghosts]);
 
-  if (!hasStation) return showPending ? <NoStation next={stationNext} /> : null;
+  if (!hasStation) return showPending || !alerts ? <NoStation next={stationNext} /> : null;
 
   return (
     <div className="space-y-6">
-      <FailedPrintAlert jobs={failed} />
-      <SoundHintBanner hint={alert.hint} onEnable={alert.toggleSound} />
+      {alerts && <FailedPrintAlert jobs={failed} />}
+      {alerts && <SoundHintBanner hint={alert.hint} onEnable={alert.toggleSound} />}
       {showPending && (
       <PendingSection
         orders={shown}
@@ -106,7 +110,7 @@ export function CajaBoard({ pending, recent, failed, serverNow, hasStation, show
       />
       )}
       {between}
-      {showRecent && <RecentSection orders={recent} now={now} />}
+      {showRecent && <RecentSection orders={recent} now={now} canReprint={canReprint} />}
       <p aria-live="polite" role="status" data-testid="caja-announcer" className="sr-only">
         {alert.announcement}
       </p>
