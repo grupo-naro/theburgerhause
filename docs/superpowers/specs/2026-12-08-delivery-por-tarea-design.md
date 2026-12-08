@@ -139,6 +139,8 @@ En `src/lib/orders/sector.ts`, una función pura que dice qué sector hace cada 
 - La encargada **no ve** los pedidos por aprobar y no tiene aviso sonoro de pedidos nuevos.
 - En el tablero de la cajera, los delivery en preparación aparecen para poder sumar adicionales y cancelar, sin Listo.
 - La encargada no vende en la pantalla Venta (no se pidió; sería otro cambio).
+- Los **adicionales** se imprimen en la estación de la cajera que los agrega (si es una PC de Mostrador); si no, en la PC de
+  Mostrador que aprobó el pedido. Esto también cambia los adicionales de retiro, que antes salían en la estación que aprobó.
 
 ## Para quien construye
 
