@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import * as s from "../src/db/schema";
 import { formatARS } from "../src/domain/money";
 import { freshStationToken, resetStationAgentState, settleStationJobs } from "./helpers/agent";
@@ -143,7 +143,7 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       expect(kitchenJob.id).toBeLessThan(customerJob.id);
       expect(customerJob.id).toBeLessThan(deliveryJob.id);
       const deliveryStation = await findStation(DELIVERY_STATION);
-      expect(await db().select().from(s.printJobs).where(eq(s.printJobs.stationId, deliveryStation.id))).toHaveLength(0);
+      expect(await db().select().from(s.printJobs).where(and(eq(s.printJobs.stationId, deliveryStation.id), eq(s.printJobs.orderId, orderId)))).toHaveLength(0);
       const delivery = readPrinted(agent.outDir, deliveryJob.id);
       const customer = readPrinted(agent.outDir, customerJob.id);
       const kitchen = readPrinted(agent.outDir, kitchenJob.id);
@@ -285,6 +285,9 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
         }, { timeout: 20_000 })
         .toBe(true);
       for (const id of ids) expect((await printJobsOf(id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery"]);
+      // nothing was ever queued for the Delivery station by any order of the journey (the two ready extras included)
+      const deliveryStation = await findStation(DELIVERY_STATION);
+      expect(await db().select().from(s.printJobs).where(and(eq(s.printJobs.stationId, deliveryStation.id), inArray(s.printJobs.orderId, ids)))).toHaveLength(0);
 
       // settlements: one automatic per cash order (the transfer one has none), exact, no shortage
       const settlements = await settlementsOf(cadet.id);
