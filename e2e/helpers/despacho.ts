@@ -83,17 +83,17 @@ async function actors() {
 }
 
 /**
- * A web order approved the way the sectors work: delivery orders by the delivery manager at Delivery 1, takeaway
- * orders by the cashier at Mostrador 1 (so it sits in "En preparación" and its print jobs belong to that station).
+ * A web order approved the way the sectors work now: the cashier approves EVERY order (delivery ones too) at Mostrador 1,
+ * so it sits in "En preparación" and its print jobs (3 tickets for a delivery order) belong to that station. Delivery
+ * stations never print.
  */
 export async function placeApproved(o: Parameters<typeof placeCajaOrder>[0] = {}): Promise<CajaOrderFixture> {
   const fx = await placeCajaOrder({ single: true, ...o });
-  const { cajera, encargada, station, deliveryStation } = await actors();
-  const delivery = (o.fulfillment ?? "delivery") === "delivery";
+  const { cajera, station } = await actors();
   const r = await approveOrder(db(), { sector: null,
     orderId: fx.id,
-    userId: delivery ? encargada.id : cajera.id,
-    stationId: delivery ? deliveryStation.id : station.id,
+    userId: cajera.id,
+    stationId: station.id,
     paymentVerified: (o.paymentMethod ?? "cash") === "transfer",
   });
   if (!r.ok) throw new Error(`approve failed: ${r.message}`);
