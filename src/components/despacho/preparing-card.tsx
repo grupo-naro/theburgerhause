@@ -27,6 +27,8 @@ type Props = {
   canCancel: boolean;
   /** The role may write the tanda of a delivery order. */
   canEditTanda?: boolean;
+  /** Confirm / cancel an unpaid add-on (content work: the counter, not the delivery manager). */
+  canConfirmAddons?: boolean;
 };
 
 /** Where the order goes, in one chip: LLAMADOR 7 (counter) / Delivery / Retiro. */
@@ -52,7 +54,7 @@ export function WhereLine({ order }: { order: DispatchOrder }) {
   return <p className="min-w-0 truncate text-base font-semibold text-ink">{text}</p>;
 }
 
-export function PreparingCard({ order, now, canMarkReady, canAddProducts, canCancel, canEditTanda = false }: Props) {
+export function PreparingCard({ order, now, canMarkReady, canAddProducts, canCancel, canEditTanda = false, canConfirmAddons = false }: Props) {
   const { exec, busy, error } = useCardAction();
   const router = useRouter();
   const toast = useToast();
@@ -81,7 +83,7 @@ export function PreparingCard({ order, now, canMarkReady, canAddProducts, canCan
       </div>
       {order.addons.length > 0 && (
         <div className="mt-3">
-          <AddonBlock orderId={order.id} addons={order.addons} onChanged={() => router.refresh()} />
+          <AddonBlock orderId={order.id} addons={order.addons} canConfirm={canConfirmAddons} onChanged={() => router.refresh()} />
         </div>
       )}
       {(canMarkReady || canAddProducts || canCancel) && (

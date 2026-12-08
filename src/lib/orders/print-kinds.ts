@@ -9,7 +9,6 @@
 export type PrintKind = "kitchen" | "delivery" | "customer" | "additional";
 /** Reprint selection. "both" keeps its old meaning (customer + delivery, WITHOUT the kitchen comanda): the kitchen is its own option. */
 export type PrintWhich = Exclude<PrintKind, "additional"> | "both";
-export type PrintStationKind = "mostrador" | "delivery";
 type OrderShape = { channel: "web" | "counter"; fulfillment: "delivery" | "takeaway" };
 
 /** Only web delivery orders have a delivery (dispatch) ticket: they carry an address and travel with a cadet. */

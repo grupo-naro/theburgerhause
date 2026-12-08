@@ -11,6 +11,8 @@ type Props = {
   addons: DispatchAddon[];
   /** Called after a confirm / cancel went through (the board refreshes). */
   onChanged: () => void;
+  /** The viewer may verify / confirm / cancel an unpaid add-on (the counter does; the delivery manager only sees it). */
+  canConfirm?: boolean;
 };
 
 function AddonItems({ items }: { items: DispatchAddon["items"] }) {
@@ -28,6 +30,21 @@ function AddonItems({ items }: { items: DispatchAddon["items"] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function PendingAddonReadOnly({ addon }: { addon: DispatchAddon }) {
+  return (
+    <li data-testid="addon-pending-readonly" data-addon-seq={addon.seq} className="space-y-2 rounded-xl border-2 border-cheddar-600 bg-cheddar-400/15 p-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="font-display text-lg font-extrabold uppercase">Adicional {addon.seq} · sin pagar</p>
+        <p data-testid="addon-subtotal" className="font-display text-xl font-extrabold tabular-nums">
+          {formatARS(addon.subtotal)}
+        </p>
+      </div>
+      <AddonItems items={addon.items} />
+      <p className="text-sm font-semibold text-ink-muted">Lo confirma la caja · si marcás Listo, se cancela</p>
+    </li>
   );
 }
 
@@ -84,13 +101,13 @@ function PendingAddon({ addon, onChanged }: { addon: DispatchAddon; onChanged: (
 }
 
 /** The add-ons of one preparing order: unpaid ones get verify / confirm / cancel; confirmed ones are informational. */
-export function AddonBlock({ orderId, addons, onChanged }: Props) {
+export function AddonBlock({ orderId, addons, onChanged, canConfirm = true }: Props) {
   if (addons.length === 0) return null;
   return (
     <ul aria-label="Adicionales" data-testid="addon-block" data-order-id={orderId} className="space-y-2">
       {addons.map((a) =>
         a.status === "pendiente_pago" ? (
-          <PendingAddon key={a.id} addon={a} onChanged={onChanged} />
+          canConfirm ? <PendingAddon key={a.id} addon={a} onChanged={onChanged} /> : <PendingAddonReadOnly key={a.id} addon={a} />
         ) : (
           <li key={a.id} data-testid="addon-confirmed" data-addon-seq={a.seq} className="rounded-xl bg-green-50 p-3">
             <p className="font-display text-base font-extrabold text-green-800 uppercase">

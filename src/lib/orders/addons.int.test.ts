@@ -300,7 +300,7 @@ describe("addons", () => {
     expect((await jobs(id)).map((j) => [j.type, j.stationId])).toEqual([["additional", fx.stationId], ["delivery", fx.stationId]]);
   });
 
-  it("encargada en una PC de Delivery sobre un pedido de una estación Delivery: el adicional se aplica sin imprimir; sobre un pedido de Mostrador imprime en el de la orden", async () => {
+  it("encargado/admin en una PC de Delivery sobre un pedido de una estación Delivery: el adicional se aplica sin imprimir; sobre un pedido de Mostrador imprime en el de la orden", async () => {
     const legacy = await prepared("cash");
     await db().update(s.orders).set({ stationId: fx.otherStationId }).where(eq(s.orders.id, legacy));
     await db().delete(s.printJobs);

@@ -4,23 +4,18 @@ import {
   actorSectorFor,
   decideTask,
   sectorOfFulfillment,
-  sectorOfOrder,
   stationAllowedForRole,
   type OrderTask,
   type Sector,
 } from "./sector";
 import type { Fulfillment } from "@/domain/order-status";
 
-describe("sectorOfFulfillment / sectorOfOrder", () => {
+describe("sectorOfFulfillment", () => {
   it("delivery orders belong to the delivery sector", () => {
     expect(sectorOfFulfillment("delivery")).toBe("delivery");
   });
   it("takeaway orders belong to the counter (mostrador) sector", () => {
     expect(sectorOfFulfillment("takeaway")).toBe("mostrador");
-  });
-  it("counter sales (always takeaway) belong to mostrador", () => {
-    expect(sectorOfOrder({ fulfillment: "takeaway" })).toBe("mostrador");
-    expect(sectorOfOrder({ fulfillment: "delivery" })).toBe("delivery");
   });
 });
 

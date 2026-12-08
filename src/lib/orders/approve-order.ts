@@ -10,7 +10,7 @@ import { failure, isId, transitionOrder, UNEXPECTED_MESSAGE, type OrderResult } 
 
 /**
  * Cashier approval: pendiente_aprobacion -> en_preparacion, payment rule, and the two print
- * jobs for the approving station (Delivery kind: delivery + customer ticket; Mostrador kind: customer ticket only), all in ONE transaction.
+ * jobs for the approving station (kitchen + customer ticket, plus the delivery ticket for web delivery orders; approving is the counter's task), all in ONE transaction.
  * No next/* imports.
  */
 

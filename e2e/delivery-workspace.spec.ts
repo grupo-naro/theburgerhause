@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { beeps, openDelivery, orderCard, parkPendingOrders, placeDeliveryOrder, stubAudio } from "./helpers/caja";
-import { assignInDb, cleanBoard, dcard, ensureCadet, lane, pingOrders, placeApproved, placeReady, runCleanups, tag } from "./helpers/despacho";
+import { assignInDb, cleanBoard, dcard, ensureCadet, lane, openPedidos, pingOrders, placeApproved, placeReady, runCleanups, tag } from "./helpers/despacho";
+import { seedAddon } from "./helpers/editar";
 import { authFile } from "./helpers/users";
 
 // Gestión Delivery: one workspace with tabs (En preparación, Listos / Despacho, En camino, Recientes).
@@ -137,4 +138,34 @@ test("the delivery manager's screen is logistics only: no approvals, no reprint,
   expect(await beeps(page)).toBe(before);
   await expect(page.getByTestId("caja-announcer")).not.toHaveText(`Nuevo pedido #${o.number}`);
   await expect(orderCard(page, o.number)).toHaveCount(0);
+});
+
+test("an unpaid add-on is read-only for the delivery manager (the cashier confirms it) and her Listo warns it is cancelled", async ({ page, browser }) => {
+  const o = await placeApproved({ paymentMethod: "transfer" });
+  const addon = await seedAddon(o.id);
+  expect(addon.status).toBe("pendiente_pago");
+
+  await openDelivery(page);
+  const card = dcard(page, o.number);
+  await expect(card).toBeVisible();
+  const note = card.getByTestId("addon-pending-readonly");
+  await expect(note).toContainText(`Adicional ${addon.seq} · sin pagar`);
+  await expect(note).toContainText("Lo confirma la caja");
+  await expect(note).toContainText("si marcás Listo, se cancela");
+  await expect(card.getByTestId("addon-verify")).toHaveCount(0);
+  await expect(card.getByTestId("addon-confirm")).toHaveCount(0);
+  await expect(card.getByTestId("addon-cancel")).toHaveCount(0);
+
+  // The cashier at the counter still gets the controls for the same add-on.
+  const ctx = await browser.newContext({ storageState: authFile("cajera") });
+  try {
+    const cpage = await ctx.newPage();
+    await openPedidos(cpage);
+    const ccard = dcard(cpage, o.number);
+    await expect(ccard.getByTestId("addon-verify")).toBeVisible();
+    await expect(ccard.getByTestId("addon-confirm")).toBeVisible();
+    await expect(ccard.getByTestId("addon-pending-readonly")).toHaveCount(0);
+  } finally {
+    await ctx.close();
+  }
 });

@@ -330,6 +330,7 @@ export function DispatchBoard({ board, role, serverNow, sector = null, lanes, sh
                     canEditTanda={canEditTanda}
                     canMarkReady={delivery ? caps.canControlDelivery : caps.canControlCounter}
                     canAddProducts={caps.canEditContent}
+                    canConfirmAddons={caps.canEditContent}
                     canCancel={delivery ? caps.canCancelDelivery : caps.canControlCounter}
                   />
                 );

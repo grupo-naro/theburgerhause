@@ -65,7 +65,7 @@ type Authorized = { session: AuthSession; sector: Sector | null } | { result: Ac
 async function authorize(roles: Role[]): Promise<Authorized> {
   try {
     const session = await requireRole(...roles);
-    // Sector rule, server side: staff only act on orders of their station kind (admin exempt).
+    // Sector rule, server side: each action is checked by task (content / cancel / logistics) against the actor's station sector (admin exempt).
     const actor = actorSectorFor(session.user.role, session.stationKind);
     return actor.ok ? { session, sector: actor.sector } : { result: actorRefusal(actor.code) };
   } catch (e) {
@@ -135,8 +135,8 @@ export async function returnToDispatchAction(input: unknown): Promise<ActionResu
 
 /**
  * Cancel / void an order after approval (en_preparacion, listo_despacho, para_retirar) with a mandatory
- * reason. The sector rule decides who: the delivery manager cancels delivery orders, the cashier
- * takeaway and counter ones, admin all of them.
+ * reason. The sector rule decides who: both the cashier and the delivery manager may cancel a delivery order,
+ * only the cashier takeaway and counter ones, admin all of them.
  */
 export async function cancelOrderAction(input: unknown): Promise<ActionResult<CancelOrderData>> {
   const auth = await authorize(ORDER_ROLES);

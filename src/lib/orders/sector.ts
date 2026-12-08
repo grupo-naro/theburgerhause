@@ -17,11 +17,6 @@ export function sectorOfFulfillment(fulfillment: Fulfillment): Sector {
   return fulfillment === "delivery" ? "delivery" : "mostrador";
 }
 
-/** Counter sales are always takeaway, so the fulfillment alone decides. */
-export function sectorOfOrder(order: { fulfillment: Fulfillment }): Sector {
-  return sectorOfFulfillment(order.fulfillment);
-}
-
 export type ActorSector = { ok: true; sector: Sector | null } | { ok: false; code: "STATION_REQUIRED" | "WRONG_SECTOR" };
 
 /** The sector a user acts in: admin and encargado are exempt (null); staff act in their station's kind; no station -> cannot act. */
