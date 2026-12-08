@@ -119,13 +119,15 @@ describe("queries filter by sector", () => {
 });
 
 describe("cores reject the wrong sector BEFORE any write; admin (no sector) is exempt", () => {
-  it("approveOrder: mostrador station on a delivery order -> WRONG_SECTOR, nothing written", async () => {
+  it("approveOrder: delivery station on a delivery order -> WRONG_SECTOR (content is the counter's), nothing written", async () => {
     const d = await placeWebOrder(fx, { fulfillment: "delivery" });
     const before = await snapshot(d.id);
-    const r = await approve(d.id, "mostrador");
+    const r = await approve(d.id, "delivery");
     expect(r).toEqual({ ok: false, code: "WRONG_SECTOR", message: WRONG_SECTOR_MESSAGE });
     expect(await snapshot(d.id)).toBe(before);
     expect((await orderRow(d.id)).status).toBe("pendiente_aprobacion");
+    expect(await db().select().from(s.printJobs).where(eq(s.printJobs.orderId, d.id))).toHaveLength(0);
+    expect(await approve(d.id, "mostrador")).toMatchObject({ ok: true });
   });
 
   it("approveOrder: delivery station on a takeaway order -> WRONG_SECTOR; the right sector and admin succeed and print on the approving station", async () => {
@@ -143,17 +145,17 @@ describe("cores reject the wrong sector BEFORE any write; admin (no sector) is e
 
   it("approveOrder: the sector check comes before the payment verification rule", async () => {
     const d = await placeWebOrder(fx, { fulfillment: "delivery", paymentMethod: "transfer" });
-    const r = await approveOrder(db(), { orderId: d.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: false, sector: "mostrador" });
+    const r = await approveOrder(db(), { orderId: d.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: false, sector: "delivery" });
     expect(r).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
   });
 
   it("rejectOrder", async () => {
     const d = await placeWebOrder(fx, { fulfillment: "delivery" });
     const before = await snapshot(d.id);
-    const r = await rejectOrder(db(), { orderId: d.id, userId: fx.userId, reason: "sin stock", sector: "mostrador" });
+    const r = await rejectOrder(db(), { orderId: d.id, userId: fx.userId, reason: "sin stock", sector: "delivery" });
     expect(r).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
     expect(await snapshot(d.id)).toBe(before);
-    expect(await rejectOrder(db(), { orderId: d.id, userId: fx.userId, reason: "sin stock", sector: "delivery" })).toMatchObject({ ok: true });
+    expect(await rejectOrder(db(), { orderId: d.id, userId: fx.userId, reason: "sin stock", sector: "mostrador" })).toMatchObject({ ok: true });
     const t = await placeWebOrder(fx, { fulfillment: "takeaway" });
     expect(await rejectOrder(db(), { orderId: t.id, userId: fx.userId, reason: "sin stock", sector: null })).toMatchObject({ ok: true });
   });
@@ -162,9 +164,9 @@ describe("cores reject the wrong sector BEFORE any write; admin (no sector) is e
     const d = await preparingWebOrder(fx, { fulfillment: "delivery" });
     const before = await snapshot(d.id);
     const base = { orderId: d.id, userId: fx.userId, stationId: fx.stationId, which: "both" as const };
-    expect(await reprintOrder(db(), { ...base, sector: "mostrador" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    expect(await reprintOrder(db(), { ...base, sector: "delivery" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
     expect(await snapshot(d.id)).toBe(before);
-    expect(await reprintOrder(db(), { ...base, sector: "delivery" })).toMatchObject({ ok: true });
+    expect(await reprintOrder(db(), { ...base, sector: "mostrador" })).toMatchObject({ ok: true });
     expect(await reprintOrder(db(), { ...base, sector: null })).toMatchObject({ ok: true });
   });
 

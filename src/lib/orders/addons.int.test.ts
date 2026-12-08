@@ -290,13 +290,15 @@ describe("addons", () => {
 
   it("respeta el sector", async () => {
     const id = await prepared("cash"); // delivery
-    expect(await add(id, [unit(fx.melt)], { sector: "mostrador" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    // Content work is the counter's, even on a delivery order: the delivery sector is refused and nothing is written.
+    expect(await add(id, [unit(fx.melt)], { sector: "delivery" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    expect(await db().select().from(s.orderAddons)).toHaveLength(0);
     const t = await prepared("transfer");
-    const p = await add(t, [unit(fx.melt)], { sector: "delivery" });
+    const p = await add(t, [unit(fx.melt)], { sector: "mostrador" });
     if (!p.ok) throw new Error(p.message);
-    expect(await confirm(p.data.addonId, { sector: "mostrador" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
-    expect(await cancelAddon(db(), { addonId: p.data.addonId, userId: fx.userId, sector: "mostrador", reason: null })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
-    expect(await confirm(p.data.addonId, { sector: "delivery" })).toMatchObject({ ok: true });
+    expect(await confirm(p.data.addonId, { sector: "delivery" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    expect(await cancelAddon(db(), { addonId: p.data.addonId, userId: fx.userId, sector: "delivery", reason: null })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    expect(await confirm(p.data.addonId, { sector: "mostrador" })).toMatchObject({ ok: true });
   });
 });
 

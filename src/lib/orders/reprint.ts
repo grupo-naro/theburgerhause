@@ -6,7 +6,7 @@ import { ORDERS_CHANNEL } from "@/lib/events/channels";
 import { notifyInTx } from "@/lib/events/notify";
 import { STATION_REQUIRED_MESSAGE } from "./approve-order";
 import { pgErrorCode } from "./create-order";
-import { decideSector, type Sector } from "./sector";
+import { decideTask, type Sector } from "./sector";
 import { enqueueAddonPrintJobs, enqueuePrintJobs, loadPrintableOrder } from "./print-jobs";
 import { resolvePrintKinds, type PrintWhich } from "./print-kinds";
 import { currentStateMessage, failure, isId, UNEXPECTED_MESSAGE, type OrderResult } from "./transition";
@@ -49,7 +49,7 @@ export async function reprintOrder(db: Db, raw: ReprintOrderInput): Promise<Orde
         .where(eq(s.orders.id, orderId))
         .for("update");
       if (!order) return failure("NOT_FOUND", "El pedido no existe");
-      const sectorOk = decideSector(raw.sector, order.fulfillment);
+      const sectorOk = decideTask(raw.sector, "content", order.fulfillment);
       if (!sectorOk.ok) return failure("WRONG_SECTOR", sectorOk.message);
       if (order.status === "pendiente_aprobacion" || order.status === "cancelado") {
         return failure(
@@ -104,7 +104,7 @@ export async function reprintAddonTicket(db: Db, raw: ReprintAddonInput): Promis
         .where(eq(s.orders.id, orderId))
         .for("update");
       if (!order) return failure("NOT_FOUND", "El pedido no existe");
-      const sectorOk = decideSector(raw.sector, order.fulfillment);
+      const sectorOk = decideTask(raw.sector, "content", order.fulfillment);
       if (!sectorOk.ok) return failure("WRONG_SECTOR", sectorOk.message);
       if (order.status === "pendiente_aprobacion" || order.status === "cancelado") {
         return failure(

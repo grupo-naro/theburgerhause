@@ -130,10 +130,10 @@ describe("editPendingOrder", () => {
 
   it("respeta el sector", async () => {
     const o = await placeWebOrder(fx); // delivery
-    const r = await edit(o.id, { sector: "mostrador", addUnits: [unit(fx.melt)] });
+    const r = await edit(o.id, { sector: "delivery", addUnits: [unit(fx.melt)] });
     expect(r).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
     expect(await items(o.id)).toHaveLength(3);
-    expect(await edit(o.id, { sector: "delivery", addUnits: [unit(fx.melt)] })).toMatchObject({ ok: true });
+    expect(await edit(o.id, { sector: "mostrador", addUnits: [unit(fx.melt)] })).toMatchObject({ ok: true });
   });
 
   it("escribe un order_events con from=to y la lista de cambios, y notifica \"updated\"", async () => {

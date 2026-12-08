@@ -14,7 +14,7 @@ import {
   type DispatchFailureDetail,
 } from "./dispatch";
 import { assignCadetInputSchema, MAX_ASSIGN_ORDERS } from "./dispatch-schemas";
-import { isWrongSector, type Sector } from "./sector";
+import { decideTask, type Sector } from "./sector";
 import { parseTanda } from "./tanda";
 
 /**
@@ -66,7 +66,7 @@ export async function assignTanda(db: Db, raw: AssignTandaInput): Promise<Assign
     return await db.transaction(async (tx): Promise<AssignTandaResult> => {
       const guard = async (rows: AssignLockedOrder[]): Promise<TandaChanged | TandaIncomplete | null> => {
         // A missing order, another sector's or a non-delivery one: the standard checks explain it better.
-        if (rows.length !== orderIds.length || rows.some((o) => o.fulfillment !== "delivery" || isWrongSector(sector, o.fulfillment))) return null;
+        if (rows.length !== orderIds.length || rows.some((o) => o.fulfillment !== "delivery" || !decideTask(sector, "logistics", o.fulfillment).ok)) return null;
 
         const details: DispatchFailureDetail[] = [];
         for (const o of rows) {

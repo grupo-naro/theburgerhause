@@ -185,6 +185,16 @@ describe("reprintOrder", () => {
   });
 });
 
+describe("reprintOrder sector", () => {
+  it("content is the counter's: the delivery sector is refused on a delivery order, the counter may reprint", async () => {
+    const o = await approved("delivery");
+    const before = (await jobs(o.id)).length;
+    expect(await reprint(o.id, "both", { sector: "delivery" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    expect(await jobs(o.id)).toHaveLength(before);
+    expect(await reprint(o.id, "both", { sector: "mostrador" })).toMatchObject({ ok: true });
+  });
+});
+
 describe("reprintAddonTicket", () => {
   const addonReprint = (orderId: number, addonSeq: number, over: Partial<Parameters<typeof reprintAddonTicket>[1]> = {}) =>
     reprintAddonTicket(db(), { orderId, addonSeq, userId: fx.otherUserId, stationId: fx.otherStationId, sector: null, ...over });
@@ -194,6 +204,14 @@ describe("reprintAddonTicket", () => {
     await db().insert(s.orderItems).values({ orderId: o.id, productId: fx.melt, nameSnapshot: "Melt simple", unitPriceSnapshot: 1, notes: null, addonId: a.id });
     return o;
   };
+
+  it("content is the counter's: the delivery sector is refused on a delivery order, the counter may reprint", async () => {
+    const o = await withAddon();
+    const before = (await jobs(o.id)).length;
+    expect(await addonReprint(o.id, 1, { sector: "delivery" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    expect(await jobs(o.id)).toHaveLength(before);
+    expect(await addonReprint(o.id, 1, { sector: "mostrador" })).toMatchObject({ ok: true });
+  });
 
   it("queues ONLY the additional job (no delivery ticket) and writes the event", async () => {
     const o = await withAddon();

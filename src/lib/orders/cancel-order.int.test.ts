@@ -101,14 +101,14 @@ describe("cancelOrder (after approval)", () => {
     expect((await orderRow(b.id)).paymentStatus).toBe("pending");
   });
 
-  it("sector rule: delivery orders only by the delivery sector, takeaway/counter by the counter sector, admin anywhere", async () => {
+  it("sector rule: both sectors may cancel a delivery order; takeaway/counter only the counter sector; admin anywhere", async () => {
     const del = await preparingWebOrder(fx, { fulfillment: "delivery" });
     const tk = await preparingWebOrder(fx, { fulfillment: "takeaway" });
-    expect(await cancel(del.id, "Cliente canceló", { sector: "mostrador" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    const del2 = await preparingWebOrder(fx, { fulfillment: "delivery" });
     expect(await cancel(tk.id, "Cliente canceló", { sector: "delivery" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
-    expect((await orderRow(del.id)).status).toBe("en_preparacion");
     expect((await orderRow(tk.id)).status).toBe("en_preparacion");
-    expect(await cancel(del.id, "Cliente canceló", { sector: "delivery" })).toMatchObject({ ok: true });
+    expect(await cancel(del.id, "Cliente canceló", { sector: "mostrador" })).toMatchObject({ ok: true });
+    expect(await cancel(del2.id, "Cliente canceló", { sector: "delivery" })).toMatchObject({ ok: true });
     expect(await cancel(tk.id, "Cliente canceló", { sector: "mostrador" })).toMatchObject({ ok: true });
     const c = await preparingCounterOrder(fx);
     expect(await cancel(c.id, "Error de carga", { sector: "delivery" })).toMatchObject({ ok: false, code: "WRONG_SECTOR" });

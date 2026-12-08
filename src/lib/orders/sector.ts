@@ -2,10 +2,10 @@ import type { Fulfillment } from "@/domain/order-status";
 import { isManager, type Role } from "@/lib/auth/roles";
 
 /**
- * Sector rule (Task 10.1): web orders are distributed BY ORDER TYPE. Delivery orders belong to the
- * delivery sector (Delivery-kind stations); takeaway orders and counter sales belong to the counter
- * (mostrador) sector (Mostrador-kind stations). Pure: no db, no next/*. The queries filter by it and
- * every order-level action rejects the wrong sector with WRONG_SECTOR before any write. Admin and encargado are exempt.
+ * Sector rule: orders are split BY TASK. The counter (mostrador) owns the content of every order (approve, reject,
+ * edit, add-ons, reprint) and both sectors may cancel a delivery order; logistics of a delivery order (ready,
+ * dispatch, cadet, tanda, delivered) belongs to the delivery sector, and of a takeaway order to the counter.
+ * Pure: no db, no next/*. Actions refuse the wrong sector with WRONG_SECTOR before any write. Admin and encargado are exempt.
  */
 
 export type Sector = "mostrador" | "delivery";
@@ -37,15 +37,26 @@ export function actorRefusal(code: "STATION_REQUIRED" | "WRONG_SECTOR"): { ok: f
   return { ok: false, code, message: code === "WRONG_SECTOR" ? WRONG_SECTOR_MESSAGE : "Elegí tu estación para trabajar" };
 }
 
-/** `actor` null/undefined = unrestricted (admin). */
-export function isWrongSector(actor: Sector | null | undefined, fulfillment: Fulfillment): boolean {
-  return actor != null && actor !== sectorOfFulfillment(fulfillment);
-}
-
 export type SectorDecision = { ok: true } | { ok: false; code: "WRONG_SECTOR"; message: string };
 
-export function decideSector(actor: Sector | null | undefined, fulfillment: Fulfillment): SectorDecision {
-  return isWrongSector(actor, fulfillment) ? { ok: false, code: "WRONG_SECTOR", message: WRONG_SECTOR_MESSAGE } : { ok: true };
+/** The kind of work an action does on an order. */
+export type OrderTask = "content" | "cancel" | "logistics";
+
+/**
+ * Sectors allowed to do a task on an order: content work (approve, reject, edit, add-ons, reprint) is always the
+ * counter's; cancelling a delivery order is shared by both; logistics (ready, dispatch, cadet, tanda, delivered)
+ * follows the fulfillment.
+ */
+export function sectorsForTask(task: OrderTask, fulfillment: Fulfillment): Sector[] {
+  if (task === "content") return ["mostrador"];
+  if (task === "cancel") return fulfillment === "delivery" ? ["mostrador", "delivery"] : ["mostrador"];
+  return [sectorOfFulfillment(fulfillment)];
+}
+
+/** `actor` null/undefined = unrestricted (admin/encargado). */
+export function decideTask(actor: Sector | null | undefined, task: OrderTask, fulfillment: Fulfillment): SectorDecision {
+  if (actor == null || sectorsForTask(task, fulfillment).includes(actor)) return { ok: true };
+  return { ok: false, code: "WRONG_SECTOR", message: WRONG_SECTOR_MESSAGE };
 }
 
 /** Supported role/station combinations: staff work at the station kind of their own sector (admin anywhere). */

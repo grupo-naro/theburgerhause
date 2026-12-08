@@ -5,7 +5,7 @@ import type { OrderStatus } from "@/domain/order-status";
 import { ORDERS_CHANNEL } from "@/lib/events/channels";
 import { notifyInTx } from "@/lib/events/notify";
 import { pgErrorCode } from "./create-order";
-import { decideSector, type Sector } from "./sector";
+import { decideTask, type Sector } from "./sector";
 import { failure, isId, UNEXPECTED_MESSAGE, type OrderResult } from "./transition";
 import { MAX_TANDA_ORDERS } from "./tanda-limits";
 
@@ -78,7 +78,7 @@ export async function setOrderTanda(db: Db, input: SetOrderTandaInput): Promise<
         .where(eq(s.orders.id, orderId))
         .for("update");
       if (!current) return failure("NOT_FOUND", "El pedido no existe");
-      const sectorOk = decideSector(sector, current.fulfillment);
+      const sectorOk = decideTask(sector, "logistics", current.fulfillment);
       if (!sectorOk.ok) return failure("WRONG_SECTOR", sectorOk.message);
       if (current.fulfillment !== "delivery") return failure("VALIDATION", "Solo los pedidos de delivery tienen tanda.");
       if (!EDITABLE_STATUSES.includes(current.status)) {

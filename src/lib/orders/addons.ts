@@ -13,7 +13,7 @@ import { outOfStock, pgErrorCode, type OutOfStockFailure } from "./create-order"
 import { insertOrderItems, loadCatalog, toStockUnit } from "./order-rows";
 import { enqueueAddonPrintJobs } from "./print-jobs";
 import { resolveUnits, type ResolvedUnit } from "./resolve-units";
-import { decideSector, type Sector } from "./sector";
+import { decideTask, type Sector } from "./sector";
 import { currentStateMessage, failure, UNEXPECTED_MESSAGE, type OrderResult } from "./transition";
 import { PAYMENT_NOT_VERIFIED_MESSAGE } from "./approve-order";
 import { idempotencyKeySchema, unitSchema } from "./schemas";
@@ -166,7 +166,7 @@ export async function addOrderAddon(db: Db, raw: AddOrderAddonInput): Promise<Or
     return await db.transaction(async (tx): Promise<OrderResult<AddOrderAddonData> | OutOfStockFailure> => {
       const [order] = await tx.select(orderCols).from(s.orders).where(eq(s.orders.id, orderId)).for("update");
       if (!order) return failure("NOT_FOUND", "El pedido no existe");
-      const sectorOk = decideSector(raw.sector, order.fulfillment);
+      const sectorOk = decideTask(raw.sector, "content", order.fulfillment);
       if (!sectorOk.ok) return failure("WRONG_SECTOR", sectorOk.message);
 
       // A retry with the same key returns the existing add-on (checked under the lock, before the state rule).
@@ -249,7 +249,7 @@ export async function confirmAddon(db: Db, raw: ConfirmAddonInput): Promise<Orde
       const orderId = probe.orderId;
       const [order] = await tx.select(orderCols).from(s.orders).where(eq(s.orders.id, orderId)).for("update");
       if (!order) return failure("NOT_FOUND", "El pedido no existe");
-      const sectorOk = decideSector(raw.sector, order.fulfillment);
+      const sectorOk = decideTask(raw.sector, "content", order.fulfillment);
       if (!sectorOk.ok) return failure("WRONG_SECTOR", sectorOk.message);
 
       const [addon] = await tx.select().from(s.orderAddons).where(eq(s.orderAddons.id, addonId));
@@ -311,7 +311,7 @@ export async function cancelAddon(db: Db, raw: CancelAddonInput): Promise<OrderR
       if (!probe) return failure("NOT_FOUND", "El adicional no existe");
       const [order] = await tx.select(orderCols).from(s.orders).where(eq(s.orders.id, probe.orderId)).for("update");
       if (!order) return failure("NOT_FOUND", "El pedido no existe");
-      const sectorOk = decideSector(raw.sector, order.fulfillment);
+      const sectorOk = decideTask(raw.sector, "content", order.fulfillment);
       if (!sectorOk.ok) return failure("WRONG_SECTOR", sectorOk.message);
 
       const [addon] = await tx.select().from(s.orderAddons).where(eq(s.orderAddons.id, addonId));

@@ -10,7 +10,7 @@ import { describeUnitIssues } from "@/lib/checkout/unit-issues";
 import { outOfStock, pgErrorCode, type OutOfStockFailure } from "./create-order";
 import { insertOrderItems, loadCatalog, soldStockUnit, toStockUnit } from "./order-rows";
 import { resolveUnits } from "./resolve-units";
-import { decideSector, type Sector } from "./sector";
+import { decideTask, type Sector } from "./sector";
 import { currentStateMessage, failure, UNEXPECTED_MESSAGE, type OrderResult } from "./transition";
 
 /**
@@ -62,7 +62,7 @@ export async function editPendingOrder(
         .where(eq(s.orders.id, orderId))
         .for("update");
       if (!order) return failure("NOT_FOUND", "El pedido no existe");
-      const sectorOk = decideSector(raw.sector, order.fulfillment);
+      const sectorOk = decideTask(raw.sector, "content", order.fulfillment);
       if (!sectorOk.ok) return failure("WRONG_SECTOR", sectorOk.message);
       if (order.status !== "pendiente_aprobacion") return failure("INVALID_STATE", currentStateMessage(order.status));
 

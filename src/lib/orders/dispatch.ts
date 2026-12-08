@@ -11,7 +11,7 @@ import {
   orderIdInputSchema,
   returnToDispatchInputSchema,
 } from "./dispatch-schemas";
-import { decideSector, sectorOfFulfillment, type Sector } from "./sector";
+import { decideTask, type Sector } from "./sector";
 import { transitionOrder, UNEXPECTED_MESSAGE, type OrderFailure } from "./transition";
 
 /**
@@ -126,14 +126,14 @@ async function move(db: Db, orderId: number, userId: number, sector: Sector | nu
     return await db.transaction(async (tx): Promise<DispatchResult<DispatchOrderData>> => {
       const o = await lockOrder(tx, orderId);
       if (!o) return fail("NOT_FOUND", "El pedido no existe");
-      const sectorOk = decideSector(sector, o.fulfillment);
+      const sectorOk = decideTask(sector, "logistics", o.fulfillment);
       if (!sectorOk.ok) return fail("WRONG_SECTOR", sectorOk.message);
       const early = m.pre?.(o);
       if (early) return early;
       if (o.status !== (typeof m.from === "function" ? m.from(o) : m.from) || !canTransition(o.status, m.to, o.fulfillment)) return fail("INVALID_TRANSITION", stateOf(o.number, o.status, m.refusal));
       const refused = m.extra?.(o);
       if (refused) return refused;
-      const moved = await transitionOrder(tx, { sector, orderId, to: m.to, userId, note: m.note, patch: m.patch?.(o) });
+      const moved = await transitionOrder(tx, { task: "logistics", sector, orderId, to: m.to, userId, note: m.note, patch: m.patch?.(o) });
       if (!moved.ok) return fromTransition(moved);
       const extraData = m.after ? await m.after(tx, o) : {};
       return {
@@ -348,7 +348,7 @@ export async function assignCadetInTx<F = never>(
     if (!o) {
       codes.add("NOT_FOUND");
       details.push({ orderId: id, orderNumber: null, reason: "El pedido no existe" });
-    } else if (sector != null && sectorOfFulfillment(o.fulfillment) !== sector) {
+    } else if (!decideTask(sector, "logistics", o.fulfillment).ok) {
       codes.add("WRONG_SECTOR");
       details.push({ orderId: id, orderNumber: o.number, reason: "Es de otro sector: lo gestiona la otra estación" });
     } else if (o.fulfillment !== "delivery") {
@@ -374,6 +374,7 @@ export async function assignCadetInTx<F = never>(
   const ordered = rows; // already ORDER BY id (the lock order)
   for (const o of ordered) {
     const moved = await transitionOrder(tx, {
+      task: "logistics",
       sector,
       orderId: o.id,
       to: "en_camino",

@@ -4,7 +4,7 @@ import * as s from "@/db/schema";
 import { canTransition, canUndoReady, type Fulfillment, type OrderStatus } from "@/domain/order-status";
 import { ORDERS_CHANNEL } from "@/lib/events/channels";
 import { notifyInTx } from "@/lib/events/notify";
-import { decideSector, type Sector } from "./sector";
+import { decideTask, type OrderTask, type Sector } from "./sector";
 
 /**
  * Generic, reusable order state transition. No next/* imports. MUST run inside the caller's
@@ -51,6 +51,8 @@ export type TransitionInput = {
   /** Extra allow-list on the CURRENT status, on top of the domain table. */
   from?: OrderStatus[];
   patch?: TransitionPatch;
+  /** Kind of work being done: decides which sectors may act on the order. */
+  task: OrderTask;
   /** Sector of the acting station (null/undefined = admin, exempt): an order of another sector is refused with WRONG_SECTOR before any write. */
   sector: Sector | null;
   /** Realtime hint for the ORDERS notify (default "status"; dispatch uses "assigned"). */
@@ -79,7 +81,7 @@ export async function transitionOrder(
     .where(eq(s.orders.id, orderId))
     .for("update");
   if (!current) return failure("NOT_FOUND", "El pedido no existe");
-  const sectorOk = decideSector(input.sector, current.fulfillment);
+  const sectorOk = decideTask(input.sector, input.task, current.fulfillment);
   if (!sectorOk.ok) return failure("WRONG_SECTOR", sectorOk.message);
 
   const tableOk = input.undo ? to === "en_preparacion" && canUndoReady(current.status) : canTransition(current.status, to, current.fulfillment);

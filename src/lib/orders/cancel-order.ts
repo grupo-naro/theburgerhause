@@ -38,6 +38,7 @@ export async function cancelOrder(db: Db, raw: CancelOrderInput): Promise<OrderR
   try {
     return await db.transaction(async (tx): Promise<OrderResult<CancelOrderData>> => {
       const moved = await transitionOrder(tx, {
+        task: "cancel",
         orderId: raw.orderId,
         to: "cancelado",
         userId: raw.userId,

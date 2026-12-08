@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   WRONG_SECTOR_MESSAGE,
   actorSectorFor,
-  decideSector,
-  isWrongSector,
+  decideTask,
   sectorOfFulfillment,
   sectorOfOrder,
   stationAllowedForRole,
+  type OrderTask,
+  type Sector,
 } from "./sector";
+import type { Fulfillment } from "@/domain/order-status";
 
 describe("sectorOfFulfillment / sectorOfOrder", () => {
   it("delivery orders belong to the delivery sector", () => {
@@ -41,21 +43,28 @@ describe("actorSectorFor", () => {
   });
 });
 
-describe("isWrongSector / decideSector", () => {
-  it("a null/undefined actor sector (admin) is never wrong", () => {
-    expect(isWrongSector(null, "delivery")).toBe(false);
-    expect(isWrongSector(undefined, "takeaway")).toBe(false);
+describe("decideTask", () => {
+  const cases: [Sector, OrderTask, Fulfillment, boolean][] = [
+    ["mostrador", "content", "delivery", true],
+    ["delivery", "content", "delivery", false],
+    ["mostrador", "content", "takeaway", true],
+    ["delivery", "content", "takeaway", false],
+    ["mostrador", "cancel", "delivery", true],
+    ["delivery", "cancel", "delivery", true],
+    ["delivery", "cancel", "takeaway", false],
+    ["mostrador", "logistics", "delivery", false],
+    ["delivery", "logistics", "delivery", true],
+    ["mostrador", "logistics", "takeaway", true],
+    ["delivery", "logistics", "takeaway", false],
+  ];
+  it.each(cases)("%s doing %s on %s -> ok=%s", (actor, task, f, ok) => {
+    expect(decideTask(actor, task, f).ok).toBe(ok);
   });
-  it("mostrador acting on delivery is wrong, and vice versa", () => {
-    expect(isWrongSector("mostrador", "delivery")).toBe(true);
-    expect(isWrongSector("delivery", "takeaway")).toBe(true);
-    expect(isWrongSector("mostrador", "takeaway")).toBe(false);
-    expect(isWrongSector("delivery", "delivery")).toBe(false);
+  it("managers (null) may do every task", () => {
+    for (const t of ["content", "cancel", "logistics"] as const) expect(decideTask(null, t, "delivery")).toEqual({ ok: true });
   });
-  it("decideSector returns the Spanish WRONG_SECTOR failure", () => {
-    expect(decideSector("delivery", "takeaway")).toEqual({ ok: false, code: "WRONG_SECTOR", message: WRONG_SECTOR_MESSAGE });
-    expect(decideSector("delivery", "delivery")).toEqual({ ok: true });
-    expect(WRONG_SECTOR_MESSAGE).toMatch(/otro sector|estación/i);
+  it("refusal carries WRONG_SECTOR_MESSAGE", () => {
+    expect(decideTask("delivery", "content", "delivery")).toEqual({ ok: false, code: "WRONG_SECTOR", message: WRONG_SECTOR_MESSAGE });
   });
 });
 
@@ -85,13 +94,13 @@ describe("encargado (manager, exempt like admin)", () => {
     expect(stationAllowedForRole("encargado", "mostrador")).toBe(true);
     expect(stationAllowedForRole("encargado", "delivery")).toBe(true);
   });
-  it("approves / cancels / dispatches any sector (null actor passes decideSector)", () => {
+  it("approves / cancels / dispatches any sector (null actor passes decideTask)", () => {
     const actor = actorSectorFor("encargado", null);
-    expect(actor.ok && decideSector(actor.sector, "delivery")).toEqual({ ok: true });
-    expect(actor.ok && decideSector(actor.sector, "takeaway")).toEqual({ ok: true });
+    expect(actor.ok && decideTask(actor.sector, "logistics", "delivery")).toEqual({ ok: true });
+    expect(actor.ok && decideTask(actor.sector, "logistics", "takeaway")).toEqual({ ok: true });
   });
   it("the cashier stays restricted", () => {
     const actor = actorSectorFor("cajera", "mostrador");
-    expect(actor.ok && decideSector(actor.sector, "delivery")).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
+    expect(actor.ok && decideTask(actor.sector, "logistics", "delivery")).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
   });
 });
