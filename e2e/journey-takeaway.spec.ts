@@ -25,7 +25,7 @@ test.afterAll(() => resetStationAgentState(STATION));
 
 /**
  * J3: web takeaway paid in cash at the counter (cashier, Mostrador), a delivery order rejected by the
- * delivery manager (it never shows on the cashier's screen), and a cadet settlement with a shortage.
+ * cashier too (the delivery manager has no pending list), and a cadet settlement with a shortage.
  */
 test("J3 takeaway with cash collected at pickup, a rejection with a reason, and a settlement with a shortage", async ({ page, browser, baseURL }) => {
   test.setTimeout(150_000);
@@ -46,9 +46,9 @@ test("J3 takeaway with cash collected at pickup, a rejection with a reason, and 
     await test.step("the cashier approves the takeaway order: payment stays pending, ONE job (the customer ticket) for the station", async () => {
       const card = orderCard(page, takeaway.number);
       await expect(card).toBeVisible();
-      await expect(orderCard(dispatch, rejected.number)).toBeVisible(); // the delivery order is on the delivery manager's screen...
+      await expect(orderCard(page, rejected.number)).toBeVisible(); // the pending delivery order is on the cashier's list too...
+      await expect(orderCard(dispatch, rejected.number)).toHaveCount(0); // ...and NOT on the delivery manager's
       await expect(orderCard(dispatch, takeaway.number)).toHaveCount(0);
-      await expect(orderCard(page, rejected.number)).toHaveCount(0); // ...and NOT on the cashier's
       await card.getByTestId("approve").click();
       await expect(card).toHaveCount(0);
       const row = await orderById(takeaway.id);
@@ -78,15 +78,14 @@ test("J3 takeaway with cash collected at pickup, a rejection with a reason, and 
       expect((await eventsOf(takeaway.id)).map((e) => e.toStatus)).toEqual(["pendiente_aprobacion", "en_preparacion", "listo_despacho", "para_retirar", "entregado"]);
     });
 
-    await test.step("the delivery manager rejects the second order with a reason: cancelled, no print jobs, the customer sees it", async () => {
-      const card = orderCard(dispatch, rejected.number);
+    await test.step("the cashier rejects the delivery order with a reason: cancelled, no print jobs, the customer sees it", async () => {
+      const card = orderCard(page, rejected.number);
       await card.getByTestId("reject").click();
-      const dialog = dispatch.getByTestId("reject-dialog");
+      const dialog = page.getByTestId("reject-dialog");
       await dialog.getByRole("button", { name: "Zona sin cobertura" }).click();
       await dialog.getByRole("button", { name: "Rechazar pedido" }).click();
       await expect(card).toHaveCount(0);
-      await dispatch.getByTestId("tab-recent").click();
-      await expect(recentRow(dispatch, rejected.number).getByTestId("status-chip")).toHaveText("Cancelado");
+      await expect(recentRow(page, rejected.number).getByTestId("status-chip")).toHaveText("Cancelado");
       expect(await orderById(rejected.id)).toMatchObject({ status: "cancelado", paymentStatus: "pending" });
       expect(await printJobsOf(rejected.id)).toHaveLength(0);
       expect((await eventsOf(rejected.id)).at(-1)).toMatchObject({ toStatus: "cancelado", note: "Zona sin cobertura" });

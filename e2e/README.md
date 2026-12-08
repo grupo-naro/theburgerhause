@@ -63,9 +63,9 @@ the final state.
 
 | Spec | Journey |
 | --- | --- |
-| `journey-delivery.spec.ts` (`@mobile`) | J1: customer on a phone builds a per-unit order (delivery + transfer) -> the delivery manager sees it live in Gestión Delivery (the cashier never does), verifies, approves -> the Delivery station agent prints the kitchen ticket, the customer ticket with logo (GS v 0) and GRACIAS POR TU COMPRA, and the delivery ticket, in that order (ESC/POS bytes asserted) -> tracking page moves on by itself (Playwright clock) -> she assigns it with two cash orders to ONE cadet -> deliveries -> exact settlement, balance $0, event chain and print jobs asserted. |
+| `journey-delivery.spec.ts` (`@mobile`) | J1: customer on a phone builds a per-unit order (delivery + transfer) -> the cashier sees it live at Mostrador 1, verifies and approves (the delivery manager has no pending list) -> the Mostrador station agent prints the kitchen ticket, the customer ticket with logo (GS v 0) and GRACIAS POR TU COMPRA, and the delivery ticket, in that order (ESC/POS bytes asserted; no job is ever queued for Delivery 1) -> tracking page moves on by itself (Playwright clock) -> the delivery manager sets the tanda and taps Listo, assigns it with two cash orders to ONE cadet -> deliveries -> exact settlement, balance $0, event chain and print jobs asserted. |
 | `journey-counter.spec.ts` | J2: POS sale with a customized unit, change and pager 7 -> real printing of TWO tickets: the kitchen ticket (`MOSTRADOR`, `LLAMADOR 7`) and then the customer one (logo first, `LLAMADOR 7`, `Pago: Efectivo (pagado)`, GRACIAS last) -> pickup lane -> delivered -> pager 7 free again; reusing it before delivery is refused naming the order. |
-| `journey-takeaway.spec.ts` | J3: web takeaway paid in cash (collect dialog on delivery -> `paid`), a rejected order (reason, cancelled, no jobs), a cadet settlement with a shortage. |
+| `journey-takeaway.spec.ts` | J3: web takeaway paid in cash (collect dialog on delivery -> `paid`), a delivery order rejected by the cashier (reason, cancelled, no jobs), a cadet settlement with a shortage. |
 | `journey-print-agent.spec.ts` | J4: no agent (jobs pending, "Sin agente") -> agent starts and prints once (Mostrador station: kitchen + customer tickets per order); a crash after printing but before the ack -> stuck timeout -> redelivery that is NOT printed twice; three failed prints -> red alert -> Reimprimir. |
 | `tandas.spec.ts` | Tandas: the delivery manager writes/clears the tanda per order (warning over 3, invalid input rejected, live in another tab), the ready lane groups by tanda, assigns a whole tanda to a cadete (incomplete tanda asks "Asignar igual"), phone layout, and the cashier does not see it. |
 
@@ -74,14 +74,14 @@ Time is never slept: the 30 s stuck timeout is simulated by moving `claimed_at` 
 
 ## Sector workspaces (Task 10.1)
 
-One workspace per sector; web orders are distributed by type (delivery -> Delivery station, takeaway and counter sales -> Mostrador station).
+One workspace per sector, orders split BY TASK: the cashier (Mostrador) approves, rejects, edits, adds products to and prints EVERY web order (delivery ones too, printed at her station); the delivery manager (Delivery station) only does the logistics of delivery orders (tanda, Listo, cadet, En camino, Entregado) and may cancel; Delivery stations never print.
 The saved logins land on `/mostrador` (cajera, station Mostrador 1) and `/delivery` (encargada, station Delivery 1).
 
 | Spec | What it covers |
 | --- | --- |
 | `sector-workspaces.spec.ts` | Distribution by order type (live and after reload), print jobs on the approving station, old URLs and redirects, station picker per role, role/kind mismatch message, one EventSource per page, layout (no overflow, >= 48 px targets, screenshots `sector-*`) at 1280/1024/768. |
 | `delivery-workspace.spec.ts` | Gestión Delivery tabs: tablist semantics and arrow keys, `?tab=` deep links (survives live refresh), badges, selection kept across tabs, new-order alert while on another tab. |
-| `caja.spec.ts`, `caja-chrome.spec.ts` | The cashier approval flow runs on `/mostrador/pedidos` (unified Mostrador; `/retiro` only redirects) with takeaway orders (`placeRetiroOrder`); the delivery manager's visual checks on `/delivery` (`placeDeliveryOrder`). |
+| `caja.spec.ts`, `caja-chrome.spec.ts` | The cashier approval flow runs on `/mostrador/pedidos` (unified Mostrador; `/retiro` only redirects) with takeaway orders (`placeRetiroOrder`); the pending web delivery order card (address/notes layout, reject dialog) also on the cashier's board. |
 | `despacho-flow/layout/safety.spec.ts` | The full dispatch board (every lane + counters) as **admin** on `/despacho`; `despacho-roles.spec.ts` covers cashier (`/mostrador/pedidos`), encargada (`/delivery`) and admin. |
 
 Staff screens that are not the workspace itself (Venta, Mostrador, Rendición) carry a shell-level alert for new web orders of the user's sector: nav badge on Retiro / Gestión Delivery, tab title, announcer (`shell-announcer`), beep and the shared sound toggle. The workspace pages keep CajaBoard's own alert, so there is never a double beep (covered in `sector-workspaces.spec.ts`).
@@ -89,7 +89,7 @@ Staff screens that are not the workspace itself (Venta, Mostrador, Rendición) c
 Measure or photograph only a settled document: `shot()` and `waitForStablePage()` (`helpers/shots.ts`) wait for `load` plus a quiet window with no main-frame navigation, because a `page.evaluate` that overlaps a navigation dies with "Execution context was destroyed".
 
 Helpers: `openRetiro`, `openDelivery(page, tab?)`, `openPedidos`, `openDespacho` (admin board), `openCaja` (admin general view). `placeApproved` approves
-delivery orders as the encargada at Delivery 1 and takeaway ones as the cajera at Mostrador 1.
+every order as the cajera at Mostrador 1 (delivery ones too: their 3 print jobs belong to that station).
 
 ## Stock (encargado)
 

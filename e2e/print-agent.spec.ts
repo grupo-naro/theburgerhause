@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { markJobsDone, openDelivery, openRetiro, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, recentRow } from "./helpers/caja";
+import { markJobsDone, openRetiro, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, recentRow } from "./helpers/caja";
 import { agentFetch, FakeAgent, freshStationToken, resetStationAgentState, settleStationJobs } from "./helpers/agent";
 import { findStation } from "./helpers/db";
 import { authFile } from "./helpers/users";
@@ -171,19 +171,19 @@ test.describe("cashier flows", () => {
   });
 });
 
-test.describe("delivery manager flows", () => {
-  test.use({ storageState: authFile("encargada") });
+test.describe("cashier approving a delivery order", () => {
+  test.use({ storageState: authFile("cajera") });
 
-  test("approving a delivery order delivers the kitchen comanda, the customer ticket (logo + thanks) and the delivery ticket, in that order, to the Delivery agent; Mostrador gets nothing", async ({ page, baseURL }) => {
+  test("approving a delivery order delivers the kitchen comanda, the customer ticket (logo + thanks) and the delivery ticket, in that order, to the Mostrador agent; the Delivery agent gets nothing", async ({ page, baseURL }) => {
     await settleStationJobs(STATION);
     await settleStationJobs(DELIVERY_STATION);
     await parkPendingOrders();
-    const token = await freshStationToken(DELIVERY_STATION);
-    const mostradorToken = await freshStationToken(STATION);
+    const token = await freshStationToken(STATION);
+    const deliveryToken = await freshStationToken(DELIVERY_STATION);
     const o = await placeDeliveryOrder({ paymentMethod: "cash" });
-    await openDelivery(page);
+    await openRetiro(page);
     const agent = track(await FakeAgent.connect(baseURL!, token));
-    const mostrador = track(await FakeAgent.connect(baseURL!, mostradorToken));
+    const deliveryAgent = track(await FakeAgent.connect(baseURL!, deliveryToken));
 
     await approveFromUi(page, o.number);
     const [kitchen, customer, delivery] = await agent.jobs(3, 3000);
@@ -200,9 +200,8 @@ test.describe("delivery manager flows", () => {
     const c = JSON.stringify(customer.document);
     expect(c).toContain('{"type":"logo"}');
     expect(c).toContain("GRACIAS POR TU COMPRA");
-    expect(await mostrador.reader.noEventWithin("job", 300)).toBe(true);
+    expect(await deliveryAgent.reader.noEventWithin("job", 300)).toBe(true);
     for (const j of [kitchen, delivery, customer]) expect((await agent.ack(j.id, "done")).status).toBe(200);
-    await page.getByTestId("tab-recent").click();
     await expect(recentRow(page, o.number).getByTestId("print-chip")).toHaveText("Impresión: ok");
   });
 });

@@ -4,7 +4,7 @@ import * as s from "../src/db/schema";
 import { formatARS } from "../src/domain/money";
 import { WRONG_SECTOR_MESSAGE } from "../src/lib/orders/sector";
 import { eventsOf, failPrintJob, markJobsDone, openDelivery, openRetiro, orderById, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf } from "./helpers/caja";
-import { db, findProduct } from "./helpers/db";
+import { db, findProduct, findStation } from "./helpers/db";
 import { cleanBoard, counterOrder, dcard, openPedidos, placeApproved, runCleanups } from "./helpers/despacho";
 import { ADDED, addInEditor, additionalJobsOf, addonItemCount, addonsOf, confirmAddonInDb, editor, holdRefreshes, openRetiroPreparing, seedAddon } from "./helpers/editar";
 import { staffContext } from "./helpers/journey";
@@ -70,26 +70,20 @@ test.describe("cajera edits a pending order", () => {
     expect((await orderById(o.id)).total).toBe(o.total);
   });
 
-  test("editing a delivery order keeps the delivery fee untouched", async ({ browser, baseURL }) => {
+  test("editing a pending delivery order (the cashier's task) keeps the delivery fee untouched", async ({ page }) => {
     const o = await placeDeliveryOrder({ paymentMethod: "cash" });
     const before = await orderById(o.id);
     const melt = await findProduct("Melt simple");
-    const ctx = await staffContext(browser, baseURL, "encargada");
-    try {
-      const page = await ctx.newPage();
-      await openDelivery(page);
-      const card = orderCard(page, o.number);
-      await card.getByTestId("edit-order").click();
-      await removeUnit(page, "Melt simple");
-      await editor(page).getByTestId("editor-save").click();
-      await expect(editor(page)).toHaveCount(0);
-      await expect(card.getByTestId("order-total")).toHaveText(formatARS(o.total - melt.price));
-      const after = await orderById(o.id);
-      expect(after.deliveryFee).toBe(before.deliveryFee);
-      expect(after.total).toBe(before.total - melt.price);
-    } finally {
-      await ctx.close();
-    }
+    await openRetiro(page);
+    const card = orderCard(page, o.number);
+    await card.getByTestId("edit-order").click();
+    await removeUnit(page, "Melt simple");
+    await editor(page).getByTestId("editor-save").click();
+    await expect(editor(page)).toHaveCount(0);
+    await expect(card.getByTestId("order-total")).toHaveText(formatARS(o.total - melt.price));
+    const after = await orderById(o.id);
+    expect(after.deliveryFee).toBe(before.deliveryFee);
+    expect(after.total).toBe(before.total - melt.price);
   });
 
   test("if somebody approved the order meanwhile, saving is refused with a message and nothing changes", async ({ page }) => {
@@ -293,42 +287,53 @@ test.describe("add-ons on an order in preparation", () => {
   });
 });
 
-test.describe("delivery manager", () => {
-  test.use({ storageState: authFile("encargada") });
+test.describe("delivery orders in preparation", () => {
+  test.describe("cashier adds products", () => {
+    test.use({ storageState: authFile("cajera") });
 
-  test("adds to a delivery order in preparation: the dispatch ticket is printed again with the new total", async ({ page }) => {
-    const o = await placeApproved({ fulfillment: "delivery", paymentMethod: "cash" });
-    const deliveryJobs = (await printJobsOf(o.id)).filter((j) => j.type === "delivery").length;
-    await openDelivery(page, "preparing");
-    const card = dcard(page, o.number);
-    await card.getByTestId("add-products").click();
-    await addInEditor(page);
-    await editor(page).getByTestId("editor-save").click();
-    await expect(editor(page)).toHaveCount(0);
-    await expect(card.getByTestId("addon-confirmed")).toHaveCount(1);
-    expect(await additionalJobsOf(o.id)).toHaveLength(1);
-    expect((await printJobsOf(o.id)).filter((j) => j.type === "delivery")).toHaveLength(deliveryJobs + 1);
+    test("adds to a delivery order in preparation: the dispatch ticket is printed again with the new total, at her Mostrador station", async ({ page }) => {
+      const o = await placeApproved({ fulfillment: "delivery", paymentMethod: "cash" });
+      const deliveryJobs = (await printJobsOf(o.id)).filter((j) => j.type === "delivery").length;
+      await openPedidos(page);
+      const card = dcard(page, o.number);
+      await card.getByTestId("add-products").click();
+      await addInEditor(page);
+      await editor(page).getByTestId("editor-save").click();
+      await expect(editor(page)).toHaveCount(0);
+      await expect(card.getByTestId("addon-confirmed")).toHaveCount(1);
+      expect(await additionalJobsOf(o.id)).toHaveLength(1);
+      expect((await printJobsOf(o.id)).filter((j) => j.type === "delivery")).toHaveLength(deliveryJobs + 1);
+      const mostrador = await findStation("Mostrador 1");
+      expect((await printJobsOf(o.id)).every((j) => j.stationId === mostrador.id)).toBe(true);
+    });
   });
 
-  test("server-side guard: a stale card whose order is of the other sector is refused (WRONG_SECTOR) and nothing changes", async ({ page }) => {
-    // Not a user flow: the screens already hide the other sector's cards (UAT M11 covers that). The DB flip
-    // simulates the other sector behind an open card, to prove the Server Action refuses on its own.
-    const o = await placeApproved({ fulfillment: "delivery", paymentMethod: "cash" });
-    const before = await orderById(o.id);
-    // No background refresh may drop the (now other-sector) card before the save answers.
-    const release = await holdRefreshes(page);
-    await openDelivery(page, "preparing");
-    const card = dcard(page, o.number);
-    await expect(card).toBeVisible();
-    await db().update(s.orders).set({ fulfillment: "takeaway", deliveryFee: 0 }).where(eq(s.orders.id, o.id));
-    await card.getByTestId("add-products").click();
-    await addInEditor(page);
-    await editor(page).getByTestId("editor-save").click();
-    await expect(editor(page).getByTestId("editor-error")).toHaveText(WRONG_SECTOR_MESSAGE);
-    expect(await addonsOf(o.id)).toHaveLength(0);
-    expect((await orderById(o.id)).total).toBe(before.total);
-    await editor(page).getByTestId("editor-close").click();
-    await release();
+  test.describe("delivery manager", () => {
+    test.use({ storageState: authFile("encargada") });
+
+    test("has no Agregar productos on a delivery order in preparation", async ({ page }) => {
+      const o = await placeApproved({ fulfillment: "delivery", paymentMethod: "cash" });
+      await openDelivery(page, "preparing");
+      await expect(dcard(page, o.number)).toBeVisible();
+      await expect(dcard(page, o.number).getByTestId("add-products")).toHaveCount(0);
+      await expect(dcard(page, o.number).getByTestId("edit-order")).toHaveCount(0);
+    });
+
+    test("server-side guard: a stale card whose order is of the other sector is refused (WRONG_SECTOR) and nothing changes", async ({ page }) => {
+      // Not a user flow: the screens already hide the other sector's cards. The DB flip simulates the order becoming a
+      // counter one behind an open card, to prove the Server Action refuses on its own (logistics follows the fulfillment).
+      const o = await placeApproved({ fulfillment: "delivery", paymentMethod: "cash" });
+      // No background refresh may drop the (now other-sector) card before the click answers.
+      const release = await holdRefreshes(page);
+      await openDelivery(page, "preparing");
+      const card = dcard(page, o.number);
+      await expect(card).toBeVisible();
+      await db().update(s.orders).set({ fulfillment: "takeaway", deliveryFee: 0 }).where(eq(s.orders.id, o.id));
+      await card.getByTestId("mark-ready").click();
+      await expect(card).toContainText(WRONG_SECTOR_MESSAGE);
+      expect((await orderById(o.id)).status).toBe("en_preparacion");
+      await release();
+    });
   });
 });
 

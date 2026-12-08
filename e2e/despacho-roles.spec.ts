@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDelivery, orderById } from "./helpers/caja";
+import { openDelivery, orderById, orderCard, placeCajaOrder } from "./helpers/caja";
 import {
   assignInDb,
   cleanBoard,
@@ -24,7 +24,7 @@ test.afterEach(runCleanups);
 test.describe("cajera", () => {
   test.use({ storageState: authFile("cajera") });
 
-  test("Mostrador shows only the counter orders and controls the whole counter flow", async ({ page }) => {
+  test("Mostrador shows counter orders and delivery orders only while in preparation (no Listo, no dispatch), and controls the counter flow", async ({ page }) => {
     const cadet = await ensureCadet(`Ruta ${tag()}`);
     const delivery = await placeReady({ paymentMethod: "cash" });
     const prepDelivery = await placeApproved({ paymentMethod: "cash" });
@@ -35,9 +35,15 @@ test.describe("cajera", () => {
 
     await expect(page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Mostrador" })).toHaveAttribute("aria-current", "page");
     await expect(dcard(page, pos.number)).toBeVisible();
-    // The delivery sector is not on her screen at all (server-side filter), nor its cadets or cash.
+    // A delivery order is on her board only while it is in preparation, tagged Delivery, with no Listo; once ready it
+    // belongs to the delivery manager, and so do cadets, cash and the route.
     await expect(dcard(page, delivery.number)).toHaveCount(0);
-    await expect(dcard(page, prepDelivery.number)).toHaveCount(0);
+    await expect(dcard(page, prepDelivery.number)).toBeVisible();
+    await expect(dcard(page, prepDelivery.number)).toContainText("Delivery");
+    await expect(dcard(page, prepDelivery.number).getByTestId("mark-ready")).toHaveCount(0);
+    await expect(dcard(page, prepDelivery.number).getByTestId("select-order")).toHaveCount(0);
+    await expect(dcard(page, prepDelivery.number).getByRole("button", { name: "Agregar productos" })).toBeVisible();
+    await expect(dcard(page, prepDelivery.number).getByTestId("cancel-order")).toBeVisible();
     await expect(page.locator(`[data-testid="route-order"][data-order-number="${onRoute.number}"]`)).toHaveCount(0);
     await expect(page.getByTestId("lane-ready-delivery")).toHaveCount(0);
     await expect(page.getByTestId("lane-enroute")).toHaveCount(0);
@@ -59,6 +65,20 @@ test.describe("cajera", () => {
 
 test.describe("encargada", () => {
   test.use({ storageState: authFile("encargada") });
+
+  test("the delivery manager's UI has no Aprobar / Editar / Agregar productos / Reimprimir", async ({ page }) => {
+    const prep = await placeApproved({ fulfillment: "delivery", paymentMethod: "cash" });
+    const pending = await placeCajaOrder({ fulfillment: "delivery", paymentMethod: "cash", single: true });
+    await openDelivery(page);
+    await expect(dcard(page, prep.number)).toBeVisible();
+    await expect(page.getByTestId("approve")).toHaveCount(0);
+    await expect(page.getByTestId("tab-pending")).toHaveCount(0);
+    await expect(orderCard(page, pending.number)).toHaveCount(0);
+    await expect(dcard(page, prep.number).getByTestId("mark-ready")).toBeVisible();
+    await expect(dcard(page, prep.number).getByRole("button", { name: "Agregar productos" })).toHaveCount(0);
+    await expect(dcard(page, prep.number).getByRole("button", { name: /Editar pedido/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Reimprimir/ })).toHaveCount(0);
+  });
 
   test("Gestión Delivery: checkboxes and the assign bar on Listos, Rendir on En camino; no counter orders", async ({ page }) => {
     const cadet = await ensureCadet(`Ruta ${tag()}`);

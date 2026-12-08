@@ -119,11 +119,18 @@ test.describe("cashier", () => {
         paymentMethod: "cash",
         unitNote: "Hamburguesa bien cocida y sin pepinos, el pan bien tostado, cortada al medio y bien separada de las papas por favor",
       });
+      // A web DELIVERY order is also on the cashier's pending list: long address and notes must not break the card.
+      const delivery = await placeDeliveryOrder({
+        paymentMethod: "cash",
+        address: "Avenida Presidente Hipólito Yrigoyen 12345, Piso 14 Departamento C, Barrio Los Álamos",
+        crossStreets: "Entre Mitre y Sarmiento, frente a la plaza",
+        notes: "Portón verde, tocar timbre dos veces y llamar al llegar porque el timbre no siempre funciona del todo bien",
+      });
       await backdate(urgent.id, 12);
       await backdate(transfer.id, 6);
 
       await openRetiro(page);
-      await boardChecks(page, label, "retiro", { urgent, transfer, longOne });
+      await boardChecks(page, label, "retiro", { urgent, transfer, longOne, delivery });
     });
   }
 });
@@ -133,9 +140,9 @@ async function boardChecks(
   page: Page,
   label: string,
   workspace: "retiro",
-  o: { urgent: { id: number; number: number }; transfer: { id: number; number: number }; longOne: { id: number; number: number } },
+  o: { urgent: { id: number; number: number }; transfer: { id: number; number: number }; longOne: { id: number; number: number }; delivery: { id: number; number: number } },
 ) {
-  for (const x of [o.urgent, o.transfer, o.longOne]) await expect(orderCard(page, x.number)).toBeVisible();
+  for (const x of [o.urgent, o.transfer, o.longOne, o.delivery]) await expect(orderCard(page, x.number)).toBeVisible();
   await expect(page.getByTestId("sound-hint")).toBeVisible();
   await expect(orderCard(page, o.urgent.number).getByTestId("elapsed")).toHaveAttribute("data-urgency", "urgent");
   await expect(orderCard(page, o.transfer.number).getByTestId("elapsed")).toHaveAttribute("data-urgency", "warning");
@@ -144,6 +151,23 @@ async function boardChecks(
   await shot(page, `${workspace}-board-${label}`);
   await orderCard(page, o.urgent.number).screenshot({ path: `test-results/shots/${workspace}-card-urgent-${label}.png` });
   await page.getByTestId("sound-hint").screenshot({ path: `test-results/shots/${workspace}-sound-hint-${label}.png` });
+
+  // Pending web delivery card: address, cross streets and notes inside the card, reject dialog reachable from it.
+  const dcardPending = orderCard(page, o.delivery.number);
+  await expect(dcardPending).toContainText("Hipólito Yrigoyen 12345");
+  await expect(dcardPending).toContainText("Portón verde");
+  await expect(dcardPending.getByTestId("approve")).toBeVisible();
+  await expect(dcardPending.getByTestId("reject")).toBeVisible();
+  await dcardPending.screenshot({ path: `test-results/shots/${workspace}-card-delivery-${label}.png` });
+  const box = await dcardPending.boundingBox();
+  const viewportWidth = page.viewportSize()!.width;
+  expect(box!.x + box!.width).toBeLessThanOrEqual(viewportWidth + 1);
+  await dcardPending.getByTestId("reject").click();
+  await expect(page.getByTestId("reject-dialog")).toBeVisible();
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  await shotViewport(page, `${workspace}-reject-dialog-delivery-${label}`);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("reject-dialog")).toHaveCount(0);
 
   // Approve disabled vs enabled (transfer).
   const tcard = orderCard(page, o.transfer.number);

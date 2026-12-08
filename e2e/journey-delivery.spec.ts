@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import * as s from "../src/db/schema";
 import { formatARS } from "../src/domain/money";
 import { freshStationToken, resetStationAgentState, settleStationJobs } from "./helpers/agent";
-import { eventsOf, openDelivery, orderById, orderCard, parkPendingOrders, printJobsOf, recentRow } from "./helpers/caja";
+import { eventsOf, openDelivery, openRetiro, orderById, orderCard, parkPendingOrders, printJobsOf, recentRow } from "./helpers/caja";
 import { choosePayment, fillCustomer, fillDelivery, submitButton, unique, uniquePhone } from "./helpers/checkout";
 import { currentSettings, db, findStation, findUser, ordersOf } from "./helpers/db";
 import { cadetGroup, cleanBoard, dcard, ensureCadet, lane, placeReady, routeOrder, runCleanups, tag } from "./helpers/despacho";
@@ -14,25 +14,33 @@ import { shot } from "./helpers/shots";
 import { cartCount, cta, gotoStore, modifierRow, openSheet, orderBar, sheetOf } from "./helpers/store";
 import { currentStep, headline, openTracking } from "./helpers/tracking";
 
-// Delivery orders are approved (and printed) at the Delivery station by the delivery manager.
-const STATION = "Delivery 1";
+// A web delivery order is approved and printed at the Mostrador station by the cashier; the delivery manager (Delivery 1)
+// only sets the tanda, marks it ready and dispatches it. Delivery stations never print.
+const STATION = "Mostrador 1";
+const DELIVERY_STATION = "Delivery 1";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.afterEach(async () => {
   await cleanupAgents();
   await settleStationJobs(STATION);
+  await settleStationJobs(DELIVERY_STATION);
   await runCleanups();
   await cleanBoard();
 });
-test.afterAll(() => resetStationAgentState(STATION));
+test.afterAll(async () => {
+  await resetStationAgentState(STATION);
+  await resetStationAgentState(DELIVERY_STATION);
+});
 
 /**
- * J1: a customer's web delivery order, from the phone to the cadet's cash settlement, through the
- * delivery manager's workspace (Gestión Delivery) and the REAL print agent of the Delivery station. One long test: a failure names the step that broke.
+ * J1: a customer's web delivery order, from the phone to the cadet's cash settlement: the cashier (Mostrador 1) approves it and the
+ * REAL print agent of her station prints the three tickets; the delivery manager (Gestión Delivery) sets the tanda, marks it ready and dispatches it.
+ * One long test: a failure names the step that broke.
  */
 test("J1 web delivery order end to end: customer, delivery manager, print agent, cadet, settlement @mobile", async ({ page, browser, baseURL }) => {
   test.setTimeout(240_000);
   await settleStationJobs(STATION);
+  await settleStationJobs(DELIVERY_STATION);
   await parkPendingOrders();
   await cleanBoard();
   const name = unique("Journey");
@@ -47,7 +55,7 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
 
   const dispatchCtx = await staffContext(browser, baseURL, "encargada");
   const dispatch = await dispatchCtx.newPage();
-  // The cashier's screen (Mostrador) must never show this delivery order.
+  // The cashier's screen (Mostrador) approves it and prints it.
   const cashierCtx = await staffContext(browser, baseURL, "cajera");
   const cashier = await cashierCtx.newPage();
   const cadet = await ensureCadet(`Cadete ${tag()}`);
@@ -57,12 +65,13 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
     let orderNumber = 0;
     let trackingUrl = "";
 
-    // The print agent of the Delivery station and both staff screens are up BEFORE the customer orders.
+    // The print agent of the Mostrador station and both staff screens are up BEFORE the customer orders.
     const agent = launchAgent(baseURL!, await freshStationToken(STATION));
     await agent.log.waitFor("Agente conectado");
+    await openRetiro(cashier);
+    await expect(cashier.getByTestId("printer-indicator")).toHaveAttribute("data-online", "true");
     await openDelivery(dispatch);
-    await expect(dispatch.getByTestId("printer-indicator")).toHaveAttribute("data-online", "true");
-    await cashier.goto("/mostrador/pedidos");
+    await expect(dispatch.getByTestId("printer-indicator")).toHaveCount(0); // the delivery manager has no printer
 
     await test.step("the customer builds a per-unit order on a phone and confirms (delivery + transfer)", async () => {
       await gotoStore(page);
@@ -109,10 +118,11 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       await shot(page, "journey-1-tracking-received-mobile");
     });
 
-    await test.step("the delivery manager sees the order LIVE in Gestión Delivery (no reload), verifies the transfer and approves; the cashier never sees it", async () => {
-      const card = orderCard(dispatch, orderNumber);
+    await test.step("the cashier sees the order LIVE (no reload), verifies the transfer and approves; the delivery manager has no pending list", async () => {
+      const card = orderCard(cashier, orderNumber);
       await expect(card).toBeVisible(); // the page was opened before the customer ordered: it came through the live stream
-      await expect(orderCard(cashier, orderNumber)).toHaveCount(0);
+      await expect(orderCard(dispatch, orderNumber)).toHaveCount(0);
+      await expect(dispatch.getByTestId("tab-pending")).toHaveCount(0);
       await expect(card.getByTestId("customer")).toContainText(name);
       await expect(card.getByTestId("order-total")).toHaveText(formatARS(expectedTotal));
       await expect(card.getByTestId("order-line")).toHaveCount(3);
@@ -120,16 +130,20 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       await card.getByRole("checkbox").check(); // "verifiqué la transferencia"
       await card.getByTestId("approve").click();
       await expect(card).toHaveCount(0);
-      await expect(dispatch.getByTestId("tab-preparing-count")).toHaveText(/^[1-9]/);
-      await shot(dispatch, "journey-1-delivery-approved");
+      await expect(dcard(dispatch, orderNumber)).toBeVisible(); // it reaches the delivery manager's En preparación by the live stream
+      await shot(cashier, "journey-1-delivery-approved");
     });
 
-    await test.step("the real agent prints the kitchen comanda, the customer ticket with logo and thanks and the delivery ticket (ESC/POS bytes), in that order", async () => {
+    await test.step("the real agent of Mostrador 1 prints the kitchen comanda, the customer ticket with logo and thanks and the delivery ticket (ESC/POS bytes), in that order, and nothing is queued for Delivery", async () => {
       await expect.poll(() => printedFiles(agent.outDir).length, { timeout: 15_000 }).toBe(3);
       const [kitchenJob, customerJob, deliveryJob] = await printJobsOf(orderId);
       expect([kitchenJob.type, customerJob.type, deliveryJob.type]).toEqual(["kitchen", "customer", "delivery"]);
       const station = await findStation(STATION);
-      expect(deliveryJob.stationId).toBe(station.id);
+      expect([kitchenJob.stationId, customerJob.stationId, deliveryJob.stationId]).toEqual([station.id, station.id, station.id]);
+      expect(kitchenJob.id).toBeLessThan(customerJob.id);
+      expect(customerJob.id).toBeLessThan(deliveryJob.id);
+      const deliveryStation = await findStation(DELIVERY_STATION);
+      expect(await db().select().from(s.printJobs).where(eq(s.printJobs.stationId, deliveryStation.id))).toHaveLength(0);
       const delivery = readPrinted(agent.outDir, deliveryJob.id);
       const customer = readPrinted(agent.outDir, customerJob.id);
       const kitchen = readPrinted(agent.outDir, kitchenJob.id);
@@ -190,9 +204,8 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       expect(customer.toString("hex").endsWith(THANKS_TAIL_HEX)).toBe(true); // the thanks is the last thing before the cut
     });
 
-    await test.step("Recientes shows the print chip ok, live", async () => {
-      await dispatch.getByTestId("tab-recent").click();
-      await expect(recentRow(dispatch, orderNumber).getByTestId("print-chip")).toHaveText("Impresión: ok");
+    await test.step("the cashier's Recientes shows the print chip ok, live", async () => {
+      await expect(recentRow(cashier, orderNumber).getByTestId("print-chip")).toHaveText("Impresión: ok");
     });
 
     await test.step("the customer's tracking page moves to the kitchen stage by itself (clock-driven polling)", async () => {
@@ -205,9 +218,12 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
     });
 
     let extra: Awaited<ReturnType<typeof placeReady>>[] = [];
-    await test.step("En preparación: she marks it Listo; two more cash orders are ready", async () => {
-      await dispatch.getByTestId("tab-preparing").click();
-      await expect(lane(dispatch, "preparing").locator(`[data-order-number="${orderNumber}"]`)).toBeVisible();
+    await test.step("the cashier's board has the order in preparation without Listo; the delivery manager sets its tanda and marks it Listo; two more cash orders are ready", async () => {
+      await expect(dcard(cashier, orderNumber)).toBeVisible();
+      await expect(dcard(cashier, orderNumber).getByTestId("mark-ready")).toHaveCount(0);
+      await expect(lane(dispatch, "preparing").locator(`[data-order-number="${orderNumber}"]`)).toBeVisible(); // her default tab
+      await dcard(dispatch, orderNumber).getByTestId("tanda-input").fill("1");
+      await dcard(dispatch, orderNumber).getByTestId("tanda-input").press("Enter");
       await dcard(dispatch, orderNumber).getByTestId("mark-ready").click();
       await dispatch.getByTestId("tab-ready").click();
       await expect(lane(dispatch, "ready-delivery").locator(`[data-order-number="${orderNumber}"]`)).toBeVisible();
@@ -252,11 +268,12 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
 
     await test.step("final state across the whole cycle (DB)", async () => {
       const encargada = await findUser("encargada");
+      const cajera = await findUser("cajera");
       const station = await findStation(STATION);
 
-      expect(await orderById(orderId)).toMatchObject({ status: "entregado", paymentStatus: "paid", approvedBy: encargada.id, stationId: station.id, cadetId: cadet.id });
+      expect(await orderById(orderId)).toMatchObject({ status: "entregado", paymentStatus: "paid", approvedBy: cajera.id, stationId: station.id, cadetId: cadet.id, tanda: 1 });
       for (const e of extra) {
-        expect(await orderById(e.id)).toMatchObject({ status: "entregado", paymentStatus: "paid", approvedBy: encargada.id, stationId: station.id, cadetId: cadet.id });
+        expect(await orderById(e.id)).toMatchObject({ status: "entregado", paymentStatus: "paid", approvedBy: cajera.id, stationId: station.id, cadetId: cadet.id });
       }
 
       // print jobs: 3 per approved order (kitchen, customer, delivery), all printed once by the real agent
@@ -284,11 +301,12 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       expect(events.map((e) => [e.fromStatus, e.toStatus])).toEqual([
         [null, "pendiente_aprobacion"],
         ["pendiente_aprobacion", "en_preparacion"],
+        ["en_preparacion", "en_preparacion"], // the tanda, written by the delivery manager
         ["en_preparacion", "listo_despacho"],
         ["listo_despacho", "en_camino"],
         ["en_camino", "entregado"],
       ]);
-      expect(events.map((e) => e.userId)).toEqual([null, encargada.id, encargada.id, encargada.id, encargada.id]);
+      expect(events.map((e) => e.userId)).toEqual([null, cajera.id, encargada.id, encargada.id, encargada.id, encargada.id]);
       for (let i = 1; i < events.length; i++) expect(events[i].at.getTime()).toBeGreaterThanOrEqual(events[i - 1].at.getTime());
     });
   } finally {
