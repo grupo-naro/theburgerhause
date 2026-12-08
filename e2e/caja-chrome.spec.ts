@@ -207,6 +207,43 @@ test.describe("delivery manager", () => {
   });
 });
 
+test.describe("cashier reprint of a delivery order", () => {
+  test.use({ storageState: authFile("cajera") });
+
+  test("Reimprimir on a delivery order offers customer, delivery and both tickets, each queuing exactly its jobs", async ({ page }) => {
+    await parkPendingOrders();
+    const o = await placeDeliveryOrder({ paymentMethod: "cash" });
+    await openRetiro(page);
+    await orderCard(page, o.number).getByTestId("approve").click();
+    await expect(orderCard(page, o.number)).toHaveCount(0);
+    const mostrar = page.getByRole("button", { name: "Mostrar" });
+    if (await mostrar.isVisible()) await mostrar.click();
+    const row = recentRow(page, o.number);
+    await expect(row).toBeVisible();
+    try {
+      // The cashier approves delivery orders: all three tickets print at her station.
+      expect((await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery"]);
+      const open = () => row.getByRole("button", { name: `Reimprimir pedido #${o.number}` }).click();
+      await open();
+      const menu = row.getByRole("group", { name: "Qué reimprimir" });
+      await expect(menu.getByRole("button")).toHaveText(["Ticket cliente", "Ticket delivery", "Cliente + delivery", "Ticket cocina"]);
+      await menu.getByRole("button", { name: "Ticket delivery" }).click();
+      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery", "delivery"]);
+      await open();
+      await menu.getByRole("button", { name: "Ticket cliente" }).click();
+      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery", "delivery", "customer"]);
+      await open();
+      await menu.getByRole("button", { name: "Cliente + delivery" }).click(); // "both" = customer + delivery, NOT the kitchen comanda
+      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery", "delivery", "customer", "customer", "delivery"]);
+      await open();
+      await menu.getByRole("button", { name: "Ticket cocina" }).click();
+      await expect.poll(async () => (await printJobsOf(o.id)).map((j) => j.type)).toEqual(["kitchen", "customer", "delivery", "delivery", "customer", "customer", "delivery", "kitchen"]);
+    } finally {
+      await markJobsDone(o.id);
+    }
+  });
+});
+
 test.describe("reprint menu layout", () => {
   test.use({ storageState: authFile("cajera") });
 
