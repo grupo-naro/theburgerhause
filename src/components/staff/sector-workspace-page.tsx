@@ -40,12 +40,14 @@ export async function SectorWorkspacePage({
   // The order editor picks products from the public menu (cached): edit / add buttons exist only in these workspaces.
   const [menu, pending, recent, board, failed] = await Promise.all([
     getMenu(),
-    listPendingApproval(db, { now, ...scope }),
-    // Recientes keeps the whole sector (the counter sector also holds the counter sales: reprint lives here).
+    // The delivery manager has no pending list: the cashier approves delivery orders too.
+    sector === "delivery" ? Promise.resolve([]) : listPendingApproval(db, { now, ...scope }),
+    // Recientes: mostrador sees every fulfillment (counter sales + takeaway + delivery); delivery only delivery orders.
     listRecentProcessed(db, { limit: 30, now, sector }),
     // Mostrador shows counter sales AND app takeaway orders (both channels of the sector); delivery only its web orders.
     getDispatchBoard(db, sector === "mostrador" ? { now, sector } : { now, ...scope }),
-    session.stationId === null ? Promise.resolve([]) : listFailedPrintJobs(db, session.stationId, { sector: isManager(session.user.role) ? null : sector }),
+    // Delivery stations never print: no failed-print list on the delivery screen.
+    session.stationId === null || sector === "delivery" ? Promise.resolve([]) : listFailedPrintJobs(db, session.stationId, { sector: isManager(session.user.role) ? null : sector }),
   ]);
 
   return (

@@ -281,13 +281,22 @@ describe("getDispatchBoard add-ons", () => {
 });
 
 describe("unified Mostrador board (sector scope, both channels)", () => {
-  it("mostrador board excludes delivery", async () => {
+  it("mostrador board: takeaway in every status plus delivery only while en_preparacion", async () => {
     const counter = await preparingCounterOrder(fx, { pagerNumber: 7 });
     const appTakeaway = await preparingWebOrder(fx, { fulfillment: "takeaway" });
-    const delivery = await preparingWebOrder(fx, { fulfillment: "delivery" });
+    const deliveryPrep = await preparingWebOrder(fx, { fulfillment: "delivery" });
+    const deliveryReady = await preparingWebOrder(fx, { fulfillment: "delivery" });
+    await ready(deliveryReady.id);
+    const takeawayReady = await preparingWebOrder(fx, { fulfillment: "takeaway" });
+    await ready(takeawayReady.id);
+
     const b = await getDispatchBoard(db(), { now: NOW, sector: "mostrador" });
-    const ids = b.preparing.map((o) => o.id);
-    expect(ids).toEqual(expect.arrayContaining([counter.id, appTakeaway.id]));
-    expect(ids).not.toContain(delivery.id);
+    expect(b.preparing.map((o) => o.id)).toEqual(expect.arrayContaining([counter.id, appTakeaway.id, deliveryPrep.id]));
+    expect(b.ready.delivery).toEqual([]);
+    expect(b.ready.takeaway.map((o) => o.id)).toEqual([takeawayReady.id]);
+    expect(b.cadets).toEqual([]);
+
+    const d = await getDispatchBoard(db(), { now: NOW, sector: "delivery", channel: "web" });
+    expect(d.ready.delivery.map((o) => o.id)).toEqual([deliveryReady.id]);
   });
 });

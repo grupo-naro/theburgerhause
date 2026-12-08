@@ -48,7 +48,8 @@ export async function StaffShell({ session, ownsOrderAlert = false, children }: 
   const showShortages = session.user.role !== "cajera" && session.user.role !== "encargada_delivery";
   // The delay panel is for the STAFF3 roles; cocina (the TV login) never sees it.
   const [waiting, delay, shortages] = await Promise.all([
-    sector === null ? Promise.resolve([]) : listPendingApproval(getDb(), { sector, channel: "web" }),
+    // Only the cashier approves (delivery orders included); the delivery manager has no pending list.
+    sector !== "mostrador" ? Promise.resolve([]) : listPendingApproval(getDb(), { sector, channel: "web" }),
     session.user.role === "cocina" ? Promise.resolve(null) : loadDelayChip(),
     showShortages ? loadShortages() : Promise.resolve([]),
   ]);

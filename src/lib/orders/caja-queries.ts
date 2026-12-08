@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, ne, notExists, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, ne, notExists, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "@/db/client";
 import * as s from "@/db/schema";
@@ -59,16 +59,24 @@ export type FailedPrintJob = {
 export type SectorScope = { sector?: Sector | null; channel?: "web" | "counter" | null };
 export type CajaQueryContext = { now?: Date } & SectorScope;
 
-/** SQL predicate of a sector scope on `orders` (undefined = everything). The single SQL home of the sector mapping. */
-export function sectorScopeSql(scope: SectorScope = {}): SQL | undefined {
-  return and(
-    scope.sector == null
-      ? undefined
-      : scope.sector === "delivery"
-        ? eq(s.orders.fulfillment, "delivery")
-        : ne(s.orders.fulfillment, "delivery"),
-    scope.channel == null ? undefined : eq(s.orders.channel, scope.channel),
-  );
+export type ScopeKind = "pending" | "recent" | "failed" | "board";
+
+/**
+ * SQL predicate of a screen's scope on `orders` (undefined = everything). The single SQL home of the sector mapping.
+ * Scopes follow the TASK each screen does (see sector.ts), not the fulfillment alone:
+ * - mostrador (cashier): approves / extends / cancels ALL web orders (pending, recent, failed prints = every fulfillment);
+ *   her board holds takeaway in every status plus delivery orders only while they are in preparation.
+ * - delivery (manager): no pending list; recent / failed / board are delivery orders only.
+ */
+export function scopeFor(kind: ScopeKind, scope: SectorScope = {}): SQL | undefined {
+  const channel = scope.channel == null ? undefined : eq(s.orders.channel, scope.channel);
+  let sector: SQL | undefined;
+  if (scope.sector === "delivery") {
+    sector = kind === "pending" ? sql`false` : eq(s.orders.fulfillment, "delivery");
+  } else if (scope.sector === "mostrador" && kind === "board") {
+    sector = or(ne(s.orders.fulfillment, "delivery"), eq(s.orders.status, "en_preparacion"));
+  }
+  return and(sector, channel);
 }
 
 const MAX_LIMIT = 100;
@@ -203,7 +211,7 @@ export async function listPendingApproval(db: Db, ctx: CajaQueryContext = {}): P
   const rows = await db
     .select(orderColumns)
     .from(s.orders)
-    .where(and(eq(s.orders.status, "pendiente_aprobacion"), sectorScopeSql(ctx)))
+    .where(and(eq(s.orders.status, "pendiente_aprobacion"), scopeFor("pending", ctx)))
     .orderBy(asc(s.orders.createdAt), asc(s.orders.id));
   return hydrate(db, rows, ctx.now ?? new Date());
 }
@@ -215,7 +223,7 @@ export async function listRecentProcessed(db: Db, opts: { limit?: number } & Caj
   const rows = await db
     .select(orderColumns)
     .from(s.orders)
-    .where(and(ne(s.orders.status, "pendiente_aprobacion"), sectorScopeSql(opts)))
+    .where(and(ne(s.orders.status, "pendiente_aprobacion"), scopeFor("recent", opts)))
     .orderBy(desc(s.orders.createdAt), desc(s.orders.id))
     .limit(limit);
   return hydrate(db, rows, opts.now ?? new Date());
@@ -257,7 +265,7 @@ export async function listFailedPrintJobs(db: Db, stationId?: number, scope: Sec
             ),
         ),
         stationId === undefined ? undefined : eq(s.printJobs.stationId, stationId),
-        sectorScopeSql(scope),
+        scopeFor("failed", scope),
       ),
     )
     .orderBy(desc(s.printJobs.createdAt), desc(s.printJobs.id))

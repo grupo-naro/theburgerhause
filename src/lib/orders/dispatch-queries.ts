@@ -3,7 +3,7 @@ import type { Db } from "@/db/client";
 import * as s from "@/db/schema";
 import type { Fulfillment, OrderStatus } from "@/domain/order-status";
 import { storedUnitsSchema } from "./addons";
-import { hydrate, orderColumns, sectorScopeSql, type PrintState, type SectorScope } from "./caja-queries";
+import { hydrate, orderColumns, scopeFor, type PrintState, type SectorScope } from "./caja-queries";
 import { tandaSummary, type TandaCount } from "./tanda";
 import type { TrackingGroup } from "./tracking-groups";
 
@@ -164,7 +164,7 @@ export async function getDispatchBoard(db: Db, ctx: DispatchQueryContext = {}): 
   const rows = await db
     .select({ ...orderColumns, cadetId: s.orders.cadetId, tanda: s.orders.tanda, statusSince })
     .from(s.orders)
-    .where(and(inArray(s.orders.status, BOARD_STATUSES), sectorScopeSql(ctx)))
+    .where(and(inArray(s.orders.status, BOARD_STATUSES), scopeFor("board", ctx)))
     .orderBy(asc(s.orders.createdAt), asc(s.orders.id));
   const hydrated = await hydrate(db, rows, now);
   const addonsByOrder = await loadAddons(db, rows.map((r) => r.id));

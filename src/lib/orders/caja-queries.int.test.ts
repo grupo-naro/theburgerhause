@@ -265,3 +265,32 @@ describe("query count", () => {
     }
   });
 });
+
+describe("per-screen list scopes", () => {
+  it("pending: mostrador sees every fulfillment, delivery sees none", async () => {
+    const delivery = await placeWebOrder(fx, { fulfillment: "delivery" });
+    const takeaway = await placeWebOrder(fx, { fulfillment: "takeaway" });
+    const m = await listPendingApproval(db(), { sector: "mostrador", channel: "web" });
+    expect(m.map((o) => o.id).sort()).toEqual([delivery.id, takeaway.id].sort());
+    expect(await listPendingApproval(db(), { sector: "delivery", channel: "web" })).toEqual([]);
+  });
+
+  it("recent: mostrador includes delivery orders; delivery only delivery", async () => {
+    const delivery = await placeWebOrder(fx, { fulfillment: "delivery" });
+    const takeaway = await placeWebOrder(fx, { fulfillment: "takeaway" });
+    await approve(delivery.id);
+    await approve(takeaway.id);
+    const m = await listRecentProcessed(db(), { sector: "mostrador" });
+    expect(m.map((o) => o.id).sort()).toEqual([delivery.id, takeaway.id].sort());
+    expect((await listRecentProcessed(db(), { sector: "delivery" })).map((o) => o.id)).toEqual([delivery.id]);
+  });
+
+  it("failed prints: mostrador sees delivery orders too", async () => {
+    const delivery = await placeWebOrder(fx, { fulfillment: "delivery" });
+    await approve(delivery.id);
+    await db().update(s.printJobs).set({ status: "failed", error: "x" }).where(eq(s.printJobs.orderId, delivery.id));
+    const m = await listFailedPrintJobs(db(), fx.otherStationId, { sector: "mostrador" });
+    expect(m.length).toBeGreaterThan(0);
+    expect(m.every((j) => j.orderId === delivery.id)).toBe(true);
+  });
+});

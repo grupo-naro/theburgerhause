@@ -37,15 +37,15 @@ async function snapshot(orderId: number) {
 }
 
 describe("queries filter by sector", () => {
-  it("listPendingApproval: delivery sector sees only delivery, mostrador only takeaway", async () => {
+  it("listPendingApproval: mostrador sees every fulfillment, delivery sector has no pending list", async () => {
     const d = await placeWebOrder(fx, { fulfillment: "delivery" });
     const t = await placeWebOrder(fx, { fulfillment: "takeaway" });
-    expect((await listPendingApproval(db(), { sector: "delivery" })).map((o) => o.id)).toEqual([d.id]);
-    expect((await listPendingApproval(db(), { sector: "mostrador" })).map((o) => o.id)).toEqual([t.id]);
+    expect(await listPendingApproval(db(), { sector: "delivery" })).toEqual([]);
+    expect((await listPendingApproval(db(), { sector: "mostrador" })).map((o) => o.id).sort()).toEqual([d.id, t.id].sort());
     expect((await listPendingApproval(db(), {})).map((o) => o.id).sort()).toEqual([d.id, t.id].sort());
   });
 
-  it("listRecentProcessed: same split, counter sales belong to mostrador", async () => {
+  it("listRecentProcessed: mostrador sees every fulfillment (counter sales too), delivery only delivery", async () => {
     const d = await placeWebOrder(fx, { fulfillment: "delivery" });
     const t = await placeWebOrder(fx, { fulfillment: "takeaway" });
     await approve(d.id);
@@ -54,7 +54,7 @@ describe("queries filter by sector", () => {
     const delivery = (await listRecentProcessed(db(), { sector: "delivery" })).map((o) => o.id);
     const mostrador = (await listRecentProcessed(db(), { sector: "mostrador" })).map((o) => o.id);
     expect(delivery).toEqual([d.id]);
-    expect(mostrador.sort()).toEqual([t.id, c.id].sort());
+    expect(mostrador.sort()).toEqual([d.id, t.id, c.id].sort());
     expect(await listRecentProcessed(db(), {})).toHaveLength(3);
   });
 
@@ -67,7 +67,7 @@ describe("queries filter by sector", () => {
     expect(counter.preparing.map((o) => o.id)).toEqual([c.id]);
   });
 
-  it("getDispatchBoard: lanes only hold the sector's orders; delivery keeps cadets and en-route, mostrador has none", async () => {
+  it("getDispatchBoard: delivery keeps its lanes, cadets and en-route; mostrador holds takeaway plus delivery only in preparation, no cadets", async () => {
     const cadet = await makeCadet("Nahuel");
     const dPrep = await preparingWebOrder(fx, { fulfillment: "delivery" });
     const dReady = await preparingWebOrder(fx, { fulfillment: "delivery" });
@@ -91,7 +91,7 @@ describe("queries filter by sector", () => {
     expect(del.cadets.map((c) => c.id)).toEqual([cadet.id]);
 
     const mos = await getDispatchBoard(db(), { sector: "mostrador" });
-    expect(mos.preparing.map((o) => o.id)).toEqual([cPrep.id]);
+    expect(mos.preparing.map((o) => o.id).sort()).toEqual([dPrep.id, cPrep.id].sort()); // delivery orders in preparation are on the cashier's board too
     expect(mos.ready.delivery).toEqual([]);
     expect(mos.ready.takeaway.map((o) => o.id)).toEqual([tReady.id]);
     expect(mos.pickup.map((o) => o.id)).toEqual([tPickup.id]);
@@ -99,11 +99,11 @@ describe("queries filter by sector", () => {
     expect(mos.cadets).toEqual([]);
 
     const all = await getDispatchBoard(db(), {});
-    expect(all.preparing).toHaveLength(2);
+    expect(all.preparing).toHaveLength(2); // dPrep + cPrep
     expect(all.cadets).toHaveLength(1);
   });
 
-  it("listFailedPrintJobs: alerts of the other sector are not listed", async () => {
+  it("listFailedPrintJobs: mostrador lists every fulfillment, delivery only its own", async () => {
     const d = await placeWebOrder(fx, { fulfillment: "delivery" });
     const t = await placeWebOrder(fx, { fulfillment: "takeaway" });
     await approve(d.id);
@@ -112,7 +112,7 @@ describe("queries filter by sector", () => {
     // The delivery order printed kitchen + customer + delivery here, the takeaway one kitchen + customer.
     const orderIds = async (sector: "delivery" | "mostrador") => [...new Set((await listFailedPrintJobs(db(), fx.stationId, { sector })).map((j) => j.orderId))];
     expect(await orderIds("delivery")).toEqual([d.id]);
-    expect(await orderIds("mostrador")).toEqual([t.id]);
+    expect((await orderIds("mostrador")).sort()).toEqual([d.id, t.id].sort()); // the cashier owns every print alert (delivery orders print at her station)
     expect(await listFailedPrintJobs(db(), fx.stationId)).toHaveLength(5);
     expect(await listFailedPrintJobs(db(), undefined, { sector: "delivery" })).toHaveLength(3);
   });
@@ -217,7 +217,7 @@ describe("cores reject the wrong sector BEFORE any write; admin (no sector) is e
 });
 
 describe("station header failed-print count is scoped like the workspace list", () => {
-  it("a delivery order printed on a Mostrador station by an admin does not make the cashier's header red", async () => {
+  it("a delivery order printed on a Mostrador station makes the cashier's header red (she owns all print alerts)", async () => {
     const d = await placeWebOrder(fx, { fulfillment: "delivery" });
     const t = await placeWebOrder(fx, { fulfillment: "takeaway" });
     await approve(d.id, null, fx.stationId); // admin approves a delivery order at the Mostrador station
@@ -225,7 +225,7 @@ describe("station header failed-print count is scoped like the workspace list", 
     await db().update(s.printJobs).set({ status: "failed", error: "sin papel" });
     const own = await getStationHeader(db(), fx.stationId, "mostrador");
     expect(own?.failedCount).toBe((await listFailedPrintJobs(db(), fx.stationId, { sector: "mostrador" })).length);
-    expect(own?.failedCount).toBe(2); // only the takeaway order's kitchen + customer tickets (the delivery order is the other sector's)
+    expect(own?.failedCount).toBe(5); // delivery order (3 tickets) + takeaway (2)
     expect((await getStationHeader(db(), fx.stationId, null))?.failedCount).toBe(5); // admin: the station's own jobs, all of them (3 for the delivery order, 2 for the takeaway one)
   });
 });
