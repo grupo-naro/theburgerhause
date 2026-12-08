@@ -80,10 +80,13 @@ test("checkout lands on the tracking page: number, welcome headline, grouped sum
   await expect(page.getByTestId("bank-alias-copy")).toHaveText("¡Copiado!");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(settings.bankAlias);
 
-  // WhatsApp to the store with the order number prefilled; way back to the menu.
+  // WhatsApp to the store with the order number, first name and address prefilled; way back to the menu.
+  const firstName = name.trim().split(/\s+/)[0];
   await expect(page.getByTestId("whatsapp-button")).toHaveAttribute(
     "href",
-    `https://wa.me/${settings.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`Hola! Consulto por mi pedido #${order.number}`)}`,
+    `https://wa.me/${settings.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(
+      `Hola! Quería consultar sobre mi pedido #${order.number} a nombre de ${firstName}, a la dirección Av. Rivadavia 1234, 3B`,
+    )}`,
   );
   await expect(page.getByTestId("back-to-menu")).toHaveAttribute("href", "/");
 

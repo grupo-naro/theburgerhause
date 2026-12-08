@@ -40,8 +40,9 @@ export function TrackingView({
   const view = trackingSteps(order.status, order.fulfillment, order.paymentMethod);
   const headline = justPlaced && order.status === "pendiente_aprobacion" ? "¡Recibimos tu pedido!" : view.headline;
   const showEstimate = !HIDE_ESTIMATE.has(order.status);
+  const waOrder = { number: order.number, name: order.firstName, address: order.addressLine };
   const contact = (
-    <ContactButtons number={order.number} whatsapp={store.whatsapp} phone={store.storePhone} showPhone={view.cancelled} showWhatsapp={view.cancelled} />
+    <ContactButtons order={waOrder} whatsapp={store.whatsapp} phone={store.storePhone} showPhone={view.cancelled} showWhatsapp={view.cancelled} />
   );
 
   return (
@@ -79,7 +80,7 @@ export function TrackingView({
               <div className="mt-6">
                 <Timeline steps={view.steps} />
                 <div className="mt-5 flex">
-                  <WhatsappButton number={order.number} whatsapp={store.whatsapp} />
+                  <WhatsappButton order={waOrder} whatsapp={store.whatsapp} />
                 </div>
               </div>
             )}
