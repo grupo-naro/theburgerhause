@@ -256,7 +256,7 @@ describe("tracking con adicionales", () => {
     await resetDb();
     const f = await seedMenuAndStaff();
     const o = await placeWebOrder(f, { paymentMethod: "transfer" });
-    const r = await approveOrder(db(), { orderId: o.id, userId: f.userId, stationId: f.stationId, paymentVerified: true, sector: null });
+    const r = await approveOrder(db(), { orderId: o.id, userId: f.userId, stationId: f.stationId, paymentVerified: true, deliveryFee: 1500_00, sector: null });
     if (!r.ok) throw new Error(r.message);
     const [row] = await db().select({ token: s.orders.publicToken }).from(s.orders).where(eq(s.orders.id, o.id));
     const add = async (units: { productId: number; modifierIds: number[]; note: string }[]) => {

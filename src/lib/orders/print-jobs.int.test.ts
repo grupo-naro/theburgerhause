@@ -22,7 +22,7 @@ const jobsOf = (orderId: number) => db().select().from(s.printJobs).where(eq(s.p
 /** An approved order plus a confirmed add-on of one "Melt simple" (note "extra") inserted straight into the tables. */
 async function orderWithAddon(fulfillment: "delivery" | "takeaway", seq = 1) {
   const o = await placeWebOrder(fx, { fulfillment });
-  await approveOrder(db(), { sector: null, orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true });
+  await approveOrder(db(), { sector: null, orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, deliveryFee: 1500_00 });
   const [addon] = await db()
     .insert(s.orderAddons)
     .values({ orderId: o.id, seq, status: "confirmado", units: [], subtotal: 8800_00 })

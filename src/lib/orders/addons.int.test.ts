@@ -36,7 +36,7 @@ async function seedDrink(qty: number) {
 /** A web order approved into en_preparacion. */
 async function prepared(paymentMethod: "cash" | "transfer", units?: unknown[]) {
   const o = await placeWebOrder(fx, { paymentMethod, units });
-  const r = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, sector: null });
+  const r = await approveOrder(db(), { orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, deliveryFee: 1500_00, sector: null });
   if (!r.ok) throw new Error(r.message);
   return o.id;
 }
@@ -445,7 +445,7 @@ describe("concurrency and invariants (M7)", () => {
     if (!e1.ok) throw new Error(e1.message);
     await expectInvariants(t.id, drink);
     const { total } = await order(t.id);
-    expect(await approveOrder(db(), { orderId: t.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, sector: null, expectedTotal: total })).toMatchObject({ ok: true });
+    expect(await approveOrder(db(), { orderId: t.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, deliveryFee: 1500_00, sector: null, expectedTotal: total })).toMatchObject({ ok: true });
     const ta = await add(t.id, [unit(drink.productId), unit(fx.ranchita, [fx.dips, fx.sinCheddar])]);
     const tb = await add(t.id, [unit(drink.productId)]);
     if (!ta.ok || !tb.ok) throw new Error("setup");
@@ -458,7 +458,7 @@ describe("concurrency and invariants (M7)", () => {
     const cItems = await items(c.id);
     const e2 = await editPendingOrder(db(), { orderId: c.id, userId: fx.userId, sector: null, removeItemIds: [cItems[0].id], addUnits: [unit(fx.ranchita, [fx.descuento])] });
     if (!e2.ok) throw new Error(e2.message);
-    expect(await approveOrder(db(), { orderId: c.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: false, sector: null })).toMatchObject({ ok: true });
+    expect(await approveOrder(db(), { orderId: c.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: false, deliveryFee: 1500_00, sector: null })).toMatchObject({ ok: true });
     expect(await add(c.id, [unit(drink.productId), unit(drink.productId)])).toMatchObject({ ok: true, data: { status: "confirmado" } });
     await expectInvariants(c.id, drink);
 

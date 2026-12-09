@@ -261,7 +261,7 @@ describe("returns on rejection and cancellation, exactly once", () => {
     await initial(fx.coca, 5);
     const orderId = await webOrder([fx.cocaProduct, fx.cocaProduct]);
     expect(
-      await approveOrder(db(), { orderId, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, sector: null }),
+      await approveOrder(db(), { orderId, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, deliveryFee: 1500_00, sector: null }),
     ).toMatchObject({ ok: true });
     expect(await itemQty(fx.coca)).toBe(3000);
     expect(await cancelOrder(db(), { orderId, userId: fx.userId, reason: "Cliente canceló", sector: null })).toMatchObject({ ok: true });

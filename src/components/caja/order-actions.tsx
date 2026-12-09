@@ -2,27 +2,53 @@
 
 import { useId, useState } from "react";
 import { formatARS } from "@/domain/money";
-import { approvalState } from "@/lib/caja/approval";
+import { approvalState, parseFeePesos } from "@/lib/caja/approval";
 
 type Props = {
   orderNumber: number;
   paymentMethod: "cash" | "transfer";
   total: number;
   busy: boolean;
-  onApprove: (paymentVerified: boolean) => void;
+  /** A delivery order: the cashier types the envío (by zone) to approve. `initialFee` (cents) prefills it when already decided. */
+  fee?: { initialFee: number | null } | null;
+  onApprove: (paymentVerified: boolean, deliveryFee: number | null) => void;
   onReject: () => void;
   /** Gives the reject button back to the card so focus can return to it after the dialog. */
   rejectRef: React.RefObject<HTMLButtonElement | null>;
 };
 
 /** Approve / reject controls of one pending card. 48 px targets, 18 px main buttons. */
-export function OrderActions({ orderNumber, paymentMethod, total, busy, onApprove, onReject, rejectRef }: Props) {
+export function OrderActions({ orderNumber, paymentMethod, total, busy, fee = null, onApprove, onReject, rejectRef }: Props) {
   const [verified, setVerified] = useState(false);
+  const [feeText, setFeeText] = useState(fee?.initialFee != null ? String(fee.initialFee / 100) : "");
   const hintId = useId();
-  const state = approvalState({ paymentMethod, verified, busy });
+  const feeId = useId();
+  const feeCents = fee ? parseFeePesos(feeText) : null;
+  const state = approvalState({ paymentMethod, verified, busy, needsFee: fee !== null, feeValid: feeCents !== null });
 
   return (
     <div className="space-y-3">
+      {fee && (
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor={feeId} className="text-base font-semibold text-ink">
+            Precio del envío ($)
+          </label>
+          <input
+            id={feeId}
+            data-testid="delivery-fee"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            value={feeText}
+            disabled={busy}
+            onChange={(e) => setFeeText(e.target.value)}
+            aria-invalid={feeText.trim() !== "" && feeCents === null}
+            aria-describedby={state.hint ? hintId : undefined}
+            className="min-h-12 w-36 rounded-xl border-2 border-line bg-surface px-3 text-lg font-bold tabular-nums text-ink focus:border-brand-600 focus:outline-none aria-[invalid=true]:border-state-error"
+          />
+        </div>
+      )}
+
       {paymentMethod === "transfer" && (
         <label
           className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-2 text-base font-semibold transition-colors ${
@@ -48,7 +74,7 @@ export function OrderActions({ orderNumber, paymentMethod, total, busy, onApprov
           data-testid="approve"
           disabled={!state.enabled}
           aria-describedby={state.hint ? hintId : undefined}
-          onClick={() => onApprove(verified)}
+          onClick={() => onApprove(verified, feeCents)}
           className="min-h-14 flex-1 rounded-full bg-green-700 px-6 font-display text-lg font-bold text-white transition-colors hover:bg-green-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
         >
           {state.label}

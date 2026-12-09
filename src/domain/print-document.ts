@@ -1,3 +1,4 @@
+import { cashDue } from "@/domain/cash-due";
 import { formatARS } from "@/domain/money";
 
 export type PrintBlock =
@@ -191,7 +192,7 @@ function priceItems(order: PrintableOrder): PrintBlock[] {
 function totalsBlocks(order: PrintableOrder): PrintBlock[] {
   return [
     text(`Subtotal: ${formatARS(order.subtotal)}`),
-    ...(order.deliveryFee > 0 ? [text(`Envío: ${formatARS(order.deliveryFee)}`)] : []),
+    ...(order.fulfillment === "delivery" ? [text(order.deliveryFee > 0 ? `Envío: ${formatARS(order.deliveryFee)}` : "Envío: sin cargo")] : []),
     text(`TOTAL: ${formatARS(order.total)}`, { bold: true, size: 2 }),
   ];
 }
@@ -209,11 +210,13 @@ function updatedBlocks(opts: DeliveryTicketOptions): PrintBlock[] {
 
 /**
  * Delivery (dispatch) ticket: the one that travels with the order. Address, phone, payment, items; no
- * logo, no thanks. Cash still to collect is spelled out as "Efectivo: cobrar $X" for the cadet. With `updated`
+ * logo, no thanks. What the cadet collects in cash is spelled out (`cashDue`): "Efectivo: cobrar $total" for a cash order,
+ * "Cobrar envío en efectivo: $X" for a transfer one (the transfer covered the products). With `updated`
  * (re-printed after an add-on) it says so right under the header, so the cadet discards the older paper.
  */
 export function renderDeliveryTicket(order: PrintableOrder, opts: DeliveryTicketOptions = {}): PrintDocument {
-  const collect = order.paymentMethod === "cash" && order.paymentStatus === "pending";
+  const due = cashDue(order);
+  const collect = order.paymentMethod === "cash" && due > 0;
   return {
     blocks: [
       big(`PEDIDO #${order.number}`),
@@ -228,6 +231,7 @@ export function renderDeliveryTicket(order: PrintableOrder, opts: DeliveryTicket
       DIVIDER,
       ...totalsBlocks(order),
       collect ? text(`Efectivo: cobrar ${formatARS(order.total)}`, { bold: true }) : text(paymentLine(order)),
+      ...(!collect && due > 0 ? [text(`Cobrar envío en efectivo: ${formatARS(due)}`, { bold: true })] : []),
       CUT,
     ],
   };

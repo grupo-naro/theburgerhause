@@ -19,7 +19,8 @@ export async function preparingWebOrder(
   over: { fulfillment?: "delivery" | "takeaway"; paymentMethod?: "cash" | "transfer"; units?: unknown[] } = {},
 ) {
   const o = await placeWebOrder(fx, over);
-  const r = await approveOrder(testDb(), { sector: null, orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true });
+  // 1500_00: the envío the cashier types for a delivery order (ignored for takeaway).
+  const r = await approveOrder(testDb(), { sector: null, orderId: o.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, deliveryFee: 1500_00 });
   if (!r.ok) throw new Error(`approve failed: ${r.code}`);
   return o;
 }

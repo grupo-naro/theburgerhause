@@ -250,8 +250,10 @@ describe("renderCustomerTicket", () => {
       size: 2,
     });
 
-    const noFee = renderCustomerTicket(makeOrder({ deliveryFee: 0, total: 500000 }));
-    expect(textsOf(noFee).some((t) => t.startsWith("Envío:"))).toBe(false);
+    const freeDelivery = renderCustomerTicket(makeOrder({ deliveryFee: 0, total: 500000 }));
+    expect(textsOf(freeDelivery)).toContain("Envío: sin cargo"); // the cashier typed $0 (zona sin cargo)
+    const takeaway = renderCustomerTicket(makeOrder({ fulfillment: "takeaway", deliveryFee: 0, total: 500000 }));
+    expect(textsOf(takeaway).some((t) => t.startsWith("Envío:"))).toBe(false);
   });
 
   it.each([
@@ -333,6 +335,26 @@ describe("renderDeliveryTicket", () => {
     const t = textsOf(renderDeliveryTicket(makeOrder({ paymentMethod, paymentStatus })));
     expect(t).toContain(line);
     expect(t.some((x) => x.startsWith("Efectivo: cobrar"))).toBe(false);
+  });
+
+  it("a transfer delivery order: the cadet collects only the envío, in cash", () => {
+    const d = renderDeliveryTicket(makeOrder({ paymentMethod: "transfer", paymentStatus: "paid", deliveryFee: 50000 }));
+    const t = textsOf(d);
+    expect(t).toContain("Pago: Transferencia (pagado)");
+    expect(textBlock(d, `Cobrar envío en efectivo: ${formatARS(50000)}`)).toMatchObject({ bold: true });
+    expect(t.some((x) => x.startsWith("Efectivo: cobrar"))).toBe(false);
+  });
+
+  it("a transfer delivery order with a free envío: nothing to collect, the envío reads sin cargo", () => {
+    const t = textsOf(renderDeliveryTicket(makeOrder({ paymentMethod: "transfer", paymentStatus: "paid", deliveryFee: 0 })));
+    expect(t).toContain("Envío: sin cargo");
+    expect(t.some((x) => x.startsWith("Cobrar envío"))).toBe(false);
+  });
+
+  it("a cash order keeps a single line with the whole total (envío included)", () => {
+    const t = textsOf(renderDeliveryTicket(makeOrder({ paymentMethod: "cash", paymentStatus: "pending", deliveryFee: 50000 })));
+    expect(t.some((x) => x.startsWith("Cobrar envío"))).toBe(false);
+    expect(t.filter((x) => x.startsWith("Efectivo: cobrar"))).toHaveLength(1);
   });
 
   it("ends with a cut", () => {

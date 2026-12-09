@@ -18,7 +18,7 @@ const setCreatedAt = (id: number, iso: string) =>
   db().update(s.orders).set({ createdAt: new Date(iso) }).where(eq(s.orders.id, id));
 /** Approves at the Mostrador station (the only kind that prints), then re-homes the jobs to `fx.otherStationId`: these tests exercise the queries per station, not where tickets are enqueued. */
 const approve = async (orderId: number) => {
-  const r = await approveOrder(db(), { sector: null, orderId, userId: fx.userId, stationId: fx.stationId, paymentVerified: true });
+  const r = await approveOrder(db(), { sector: null, orderId, userId: fx.userId, stationId: fx.stationId, paymentVerified: true, deliveryFee: 1500_00 });
   await db().update(s.printJobs).set({ stationId: fx.otherStationId }).where(eq(s.printJobs.orderId, orderId));
   return r;
 };

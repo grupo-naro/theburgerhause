@@ -42,7 +42,9 @@ function Totals({ order }: { order: CajaOrder }) {
       {order.fulfillment === "delivery" && (
         <div className={`${row} text-ink-muted`}>
           <dt>Envío</dt>
-          <dd className="tabular-nums">{order.deliveryFee === 0 ? "Gratis" : formatARS(order.deliveryFee)}</dd>
+          <dd data-testid="order-fee" className="tabular-nums">
+            {!order.deliveryFeeSet ? "A confirmar según la zona" : order.deliveryFee === 0 ? "Gratis" : formatARS(order.deliveryFee)}
+          </dd>
         </div>
       )}
       <div className={`${row} pt-1`}>
@@ -88,8 +90,18 @@ export function OrderCard({ order, now, fresh, resolved, onConflict, onDismiss }
   };
 
   // expectedTotal: the total on screen; the server refuses the approval if the order changed since.
-  const approve = (paymentVerified: boolean) =>
-    run(() => approveOrderAction({ orderId: order.id, paymentVerified, expectedTotal: order.total }), { lockOnSuccess: true, onOk: afterSuccess, onFail });
+  // deliveryFee: the envío the cashier typed (delivery orders only); the server requires it when still undecided.
+  const approve = (paymentVerified: boolean, deliveryFee: number | null) =>
+    run(
+      () =>
+        approveOrderAction({
+          orderId: order.id,
+          paymentVerified,
+          expectedTotal: order.total,
+          ...(order.fulfillment === "delivery" && deliveryFee !== null ? { deliveryFee } : {}),
+        }),
+      { lockOnSuccess: true, onOk: afterSuccess, onFail },
+    );
   const reject = (reason: string) =>
     run(() => rejectOrderAction({ orderId: order.id, reason }), { lockOnSuccess: true, onOk: afterSuccess, onFail });
   const closeDialog = () => {
@@ -181,6 +193,7 @@ export function OrderCard({ order, now, fresh, resolved, onConflict, onDismiss }
               paymentMethod={order.paymentMethod}
               total={order.total}
               busy={busy}
+              fee={order.fulfillment === "delivery" ? { initialFee: order.deliveryFeeSet ? order.deliveryFee : null } : null}
               onApprove={approve}
               onReject={() => {
                 clearError();

@@ -20,7 +20,7 @@ const reprint = (orderId: number, which: unknown, over: Partial<Parameters<typeo
   reprintOrder(db(), { orderId, userId: fx.otherUserId, stationId: fx.stationId, which: which as "both", sector: null, ...over });
 const approved = async (fulfillment: "delivery" | "takeaway" = "delivery", at: number = fx.stationId) => {
   const o = await placeWebOrder(fx, { paymentMethod: "transfer", fulfillment });
-  await approveOrder(db(), { sector: null, orderId: o.id, userId: fx.userId, stationId: at, paymentVerified: true });
+  await approveOrder(db(), { sector: null, orderId: o.id, userId: fx.userId, stationId: at, paymentVerified: true, deliveryFee: 1500_00 });
   return o;
 };
 const printableOf = (orderId: number) => db().transaction((tx) => loadPrintableOrder(tx, orderId));

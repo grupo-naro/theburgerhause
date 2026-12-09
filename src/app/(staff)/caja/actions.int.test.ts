@@ -90,7 +90,7 @@ describe("authorization", () => {
   it.each(["cajera", "admin", "encargado"] as const)("%s can approve at a Mostrador station", async (role) => {
     const o = await place({ fulfillment: "delivery" });
     as(role, fx.stationId);
-    expect(await approveOrderAction({ orderId: o.id, paymentVerified: false, expectedTotal: o.total })).toMatchObject({ ok: true });
+    expect(await approveOrderAction({ orderId: o.id, paymentVerified: false, expectedTotal: o.total, deliveryFee: 500_00 })).toMatchObject({ ok: true });
     expect((await status(o.id)).status).toBe("en_preparacion");
   });
 
@@ -100,6 +100,26 @@ describe("authorization", () => {
     expect(await approveOrderAction({ orderId: o.id, paymentVerified: false, expectedTotal: o.total })).toMatchObject({ ok: false, code: "NO_PRINTER_STATION" });
     expect((await status(o.id)).status).toBe("pendiente_aprobacion");
     expect(await jobs()).toHaveLength(0);
+  });
+});
+
+describe("approveOrderAction: the envío", () => {
+  it("passes the typed envío to the core; without it a delivery order is refused", async () => {
+    const o = await place({ fulfillment: "delivery", paymentMethod: "cash" });
+    as("cajera", fx.stationId);
+    expect(await approveOrderAction({ orderId: o.id, paymentVerified: false, expectedTotal: o.total })).toMatchObject({
+      ok: false,
+      message: "Cargá el precio del envío para aprobar",
+    });
+    expect(await approveOrderAction({ orderId: o.id, paymentVerified: false, expectedTotal: o.total, deliveryFee: 500_00 })).toMatchObject({ ok: true });
+    expect(await status(o.id)).toMatchObject({ deliveryFee: 500_00, deliveryFeeSet: true, total: o.total + 500_00 });
+  });
+
+  it.each([-1, 1.5, 100_000_001, "500"])("an invalid envío (%j) is an invalid request and the core is not called", async (deliveryFee) => {
+    const o = await place({ fulfillment: "delivery", paymentMethod: "cash" });
+    as("cajera", fx.stationId);
+    expect(await approveOrderAction({ orderId: o.id, paymentVerified: false, expectedTotal: o.total, deliveryFee })).toMatchObject({ ok: false });
+    expect(approveOrder).not.toHaveBeenCalled();
   });
 });
 
@@ -302,7 +322,7 @@ describe("sector rule (server side)", () => {
   it("admin is exempt: approves a delivery order from any station", async () => {
     const o = await place({ fulfillment: "delivery" });
     as("admin", fx.stationId);
-    expect(await approveOrderAction({ orderId: o.id, paymentVerified: true, expectedTotal: o.total })).toMatchObject({ ok: true });
+    expect(await approveOrderAction({ orderId: o.id, paymentVerified: true, expectedTotal: o.total, deliveryFee: 500_00 })).toMatchObject({ ok: true });
     expect(vi.mocked(approveOrder).mock.calls[0][1]).toMatchObject({ sector: null });
   });
 

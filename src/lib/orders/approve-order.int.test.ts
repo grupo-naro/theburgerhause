@@ -8,7 +8,7 @@ import { formatARS } from "@/domain/money";
 import { renderCustomerTicket, renderDeliveryTicket } from "@/domain/print-document";
 import { getEnv } from "@/lib/env";
 import { placeWebOrder, seedMenuAndStaff, type Fx } from "@/test-support/orders";
-import { approveOrder, ORDER_CHANGED_MESSAGE } from "./approve-order";
+import { approveOrder, DELIVERY_FEE_REQUIRED_MESSAGE, ORDER_CHANGED_MESSAGE } from "./approve-order";
 import { editPendingOrder } from "./order-edit";
 import { orderToPrintable } from "./printable";
 import { DELIVERY_STATION_NO_PRINT_MESSAGE } from "./print-kinds";
@@ -16,8 +16,10 @@ import { DELIVERY_STATION_NO_PRINT_MESSAGE } from "./print-kinds";
 const db = () => testDb();
 let fx: Fx;
 
+// deliveryFee: the cashier types the envío of a delivery order to approve it (ignored for takeaway).
 const approve = (orderId: number, over: Partial<Parameters<typeof approveOrder>[1]> = {}) =>
-  approveOrder(db(), { orderId, userId: fx.userId, stationId: fx.stationId /* Mostrador station: the only kind that prints */, paymentVerified: false, sector: null, ...over });
+  approveOrder(db(), { orderId, userId: fx.userId, stationId: fx.stationId /* Mostrador station: the only kind that prints */, paymentVerified: false, sector: null, deliveryFee: 1500_00, ...over });
+const deliveryPayload = async (orderId: number) => JSON.stringify((await jobs(orderId)).find((j) => j.type === "delivery")!.payload);
 const order = async (id: number) => (await db().select().from(s.orders).where(eq(s.orders.id, id)))[0];
 const jobs = (orderId?: number) =>
   orderId
@@ -64,6 +66,76 @@ describe("approveOrder: expectedTotal (the total the approver saw)", () => {
     const { total } = await order(o.id);
     expect(await approve(o.id, { expectedTotal: total })).toMatchObject({ ok: true });
     expect(await approve(o.id, { expectedTotal: total + 1 })).toMatchObject({ ok: false, code: "INVALID_TRANSITION" });
+  });
+});
+
+describe("approveOrder: the envío the cashier types (by zone)", () => {
+  it("a delivery order with the envío undecided cannot be approved without it: nothing changes", async () => {
+    const o = await placeWebOrder(fx, { paymentMethod: "cash" });
+    expect(await approve(o.id, { deliveryFee: undefined })).toEqual({ ok: false, code: "VALIDATION", message: DELIVERY_FEE_REQUIRED_MESSAGE });
+    expect(await order(o.id)).toMatchObject({ status: "pendiente_aprobacion", deliveryFee: 0, deliveryFeeSet: false });
+    expect(await jobs(o.id)).toHaveLength(0);
+  });
+
+  it("approving with the envío writes it and the total; the delivery ticket shows it and the cash to collect", async () => {
+    const o = await placeWebOrder(fx, { paymentMethod: "cash" });
+    const { subtotal } = await order(o.id);
+    expect(await approve(o.id, { deliveryFee: 500_00 })).toMatchObject({ ok: true });
+    expect(await order(o.id)).toMatchObject({ deliveryFee: 500_00, deliveryFeeSet: true, total: subtotal + 500_00 });
+    const d = await deliveryPayload(o.id);
+    expect(d).toContain(`Envío: ${formatARS(500_00)}`);
+    expect(d).toContain(`TOTAL: ${formatARS(subtotal + 500_00)}`);
+    expect(d).toContain(`Efectivo: cobrar ${formatARS(subtotal + 500_00)}`);
+  });
+
+  it("$0 is a valid envío (zona sin cargo): the ticket says sin cargo", async () => {
+    const o = await placeWebOrder(fx, { paymentMethod: "cash" });
+    const { subtotal } = await order(o.id);
+    expect(await approve(o.id, { deliveryFee: 0 })).toMatchObject({ ok: true });
+    expect(await order(o.id)).toMatchObject({ deliveryFee: 0, deliveryFeeSet: true, total: subtotal });
+    expect(await deliveryPayload(o.id)).toContain("Envío: sin cargo");
+  });
+
+  it("a transfer order: the transfer covers the products, the cadet collects the envío in cash", async () => {
+    const o = await placeWebOrder(fx, { paymentMethod: "transfer" });
+    expect(await approve(o.id, { paymentVerified: true, deliveryFee: 500_00 })).toMatchObject({ ok: true, data: { paymentStatus: "paid" } });
+    const d = await deliveryPayload(o.id);
+    expect(d).toContain("Pago: Transferencia (pagado)");
+    expect(d).toContain(`Cobrar envío en efectivo: ${formatARS(500_00)}`);
+    expect(d).not.toContain("Efectivo: cobrar");
+  });
+
+  it("expectedTotal is the total the cashier saw BEFORE typing the envío; a stale one is still refused", async () => {
+    const o = await placeWebOrder(fx, { paymentMethod: "cash" });
+    const seen = (await order(o.id)).total;
+    expect(await approve(o.id, { expectedTotal: seen + 1, deliveryFee: 500_00 })).toMatchObject({ ok: false, code: "INVALID_STATE" });
+    expect(await approve(o.id, { expectedTotal: seen, deliveryFee: 500_00 })).toMatchObject({ ok: true });
+  });
+
+  it("a legacy order whose envío was already decided keeps it when none is sent, and takes the typed one otherwise", async () => {
+    const a = await placeWebOrder(fx, { paymentMethod: "cash" });
+    const b = await placeWebOrder(fx, { paymentMethod: "cash" });
+    for (const id of [a.id, b.id]) {
+      await db().update(s.orders).set({ deliveryFee: 1500_00, deliveryFeeSet: true, total: sql`${s.orders.subtotal} + 150000` }).where(eq(s.orders.id, id));
+    }
+    expect(await approve(a.id, { deliveryFee: undefined })).toMatchObject({ ok: true });
+    expect(await order(a.id)).toMatchObject({ deliveryFee: 1500_00 });
+    expect(await approve(b.id, { deliveryFee: 900_00 })).toMatchObject({ ok: true });
+    const ob = await order(b.id);
+    expect(ob).toMatchObject({ deliveryFee: 900_00, total: ob.subtotal + 900_00 });
+  });
+
+  it("a takeaway order ignores an envío", async () => {
+    const o = await placeWebOrder(fx, { fulfillment: "takeaway", paymentMethod: "cash" });
+    expect(await approve(o.id, { deliveryFee: 500_00 })).toMatchObject({ ok: true });
+    const t = await order(o.id);
+    expect(t).toMatchObject({ deliveryFee: 0, total: t.subtotal });
+  });
+
+  it("an out-of-range envío is refused", async () => {
+    const o = await placeWebOrder(fx, { paymentMethod: "cash" });
+    expect(await approve(o.id, { deliveryFee: -1 })).toMatchObject({ ok: false, code: "VALIDATION" });
+    expect(await approve(o.id, { deliveryFee: 100_000_001 })).toMatchObject({ ok: false, code: "VALIDATION" });
   });
 });
 

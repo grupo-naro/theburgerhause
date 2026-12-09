@@ -24,7 +24,7 @@ beforeEach(async () => {
 afterAll(closeDb);
 
 const approve = (orderId: number, sector: "mostrador" | "delivery" | null = null, stationId = fx.stationId) =>
-  approveOrder(db(), { orderId, userId: fx.userId, stationId, paymentVerified: true, sector });
+  approveOrder(db(), { orderId, userId: fx.userId, stationId, paymentVerified: true, deliveryFee: 1500_00, sector });
 
 /** A full snapshot of the order, its events and the print jobs: a rejected action must leave it untouched. */
 async function snapshot(orderId: number) {
@@ -146,7 +146,7 @@ describe("cores reject the wrong sector BEFORE any write; admin (no sector) is e
 
   it("approveOrder: the sector check comes before the payment verification rule", async () => {
     const d = await placeWebOrder(fx, { fulfillment: "delivery", paymentMethod: "transfer" });
-    const r = await approveOrder(db(), { orderId: d.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: false, sector: "delivery" });
+    const r = await approveOrder(db(), { orderId: d.id, userId: fx.userId, stationId: fx.stationId, paymentVerified: false, deliveryFee: 1500_00, sector: "delivery" });
     expect(r).toMatchObject({ ok: false, code: "WRONG_SECTOR" });
   });
 
