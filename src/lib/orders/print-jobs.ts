@@ -47,9 +47,38 @@ export async function loadPrintableOrder(
  * The delivery ticket; once the order holds confirmed add-ons it is marked "TICKET ACTUALIZADO - reemplaza al anterior
  * (incluye ADICIONAL n)": the cadet may already hold an older paper with the old total to collect.
  */
-function renderUpdatableDeliveryTicket(order: PrintableOrder) {
+/** The delivery ticket; marked "TICKET ACTUALIZADO" when it carries add-ons or when `forceUpdated` (a re-print after a change). */
+function renderUpdatableDeliveryTicket(order: PrintableOrder, forceUpdated = false) {
   const addonSeqs = [...new Set(order.items.flatMap((i) => (i.addonSeq != null ? [i.addonSeq] : [])))];
-  return renderDeliveryTicket(order, addonSeqs.length ? { updated: { addonSeqs } } : {});
+  return renderDeliveryTicket(order, addonSeqs.length || forceUpdated ? { updated: { addonSeqs } } : {});
+}
+
+async function mostradorStation(tx: DbTransaction, stationId: number | null): Promise<number | null> {
+  if (stationId === null) return null;
+  const [st] = await tx.select({ kind: s.stations.kind }).from(s.stations).where(eq(s.stations.id, stationId));
+  return st?.kind === "mostrador" ? stationId : null;
+}
+
+/**
+ * Where a ticket for a change made after approval prints: the acting station when it is a Mostrador one, else the
+ * order's own station if that is a Mostrador one, else nowhere (null: the change still succeeds, nothing prints).
+ */
+export async function printStationFor(tx: DbTransaction, acting: number | null, orderStation: number | null): Promise<number | null> {
+  return (await mostradorStation(tx, acting)) ?? (await mostradorStation(tx, orderStation));
+}
+
+/** The full delivery ticket again, marked "TICKET ACTUALIZADO" (e.g. after the envío changed), at `stationId`. */
+export async function enqueueUpdatedDeliveryTicket(tx: DbTransaction, input: { orderId: number; stationId: number }): Promise<number[]> {
+  const { orderId, stationId } = input;
+  await assertPrinterStation(tx, stationId);
+  const printable = await loadPrintableOrder(tx, orderId);
+  if (!printable) throw new Error("order vanished inside transaction");
+  const [job] = await tx
+    .insert(s.printJobs)
+    .values({ orderId, stationId, type: "delivery", payload: renderUpdatableDeliveryTicket(printable, true), status: "pending", attempts: 0 })
+    .returning({ id: s.printJobs.id });
+  await notifyInTx(tx, PRINT_CHANNEL, { jobId: job.id, stationId });
+  return [job.id];
 }
 
 /** Inserts the requested ticket kinds for `stationId` (pending, attempts 0) and notifies once per job. */

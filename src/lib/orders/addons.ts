@@ -11,7 +11,7 @@ import type { OrderUnitInput } from "@/lib/cart/types";
 import { describeUnitIssues } from "@/lib/checkout/unit-issues";
 import { outOfStock, pgErrorCode, type OutOfStockFailure } from "./create-order";
 import { insertOrderItems, loadCatalog, toStockUnit } from "./order-rows";
-import { enqueueAddonPrintJobs } from "./print-jobs";
+import { enqueueAddonPrintJobs, printStationFor } from "./print-jobs";
 import { resolveUnits, type ResolvedUnit } from "./resolve-units";
 import { decideTask, type Sector } from "./sector";
 import { currentStateMessage, failure, UNEXPECTED_MESSAGE, type OrderResult } from "./transition";
@@ -96,16 +96,6 @@ const orderCols = {
 
 const clip = (note: string) => (note.length <= NOTE_MAX ? note : `${note.slice(0, NOTE_MAX - 1)}…`);
 
-async function mostradorStation(tx: DbTransaction, stationId: number | null): Promise<number | null> {
-  if (stationId === null) return null;
-  const [st] = await tx.select({ kind: s.stations.kind }).from(s.stations).where(eq(s.stations.id, stationId));
-  return st?.kind === "mostrador" ? stationId : null;
-}
-
-async function addonPrintStation(tx: DbTransaction, acting: number | null, orderStation: number | null): Promise<number | null> {
-  return (await mostradorStation(tx, acting)) ?? (await mostradorStation(tx, orderStation));
-}
-
 /**
  * Applies a confirmed add-on inside the caller's transaction (order already locked and validated): stock first
  * (writes nothing on shortage), then the add-on row via `persist`, items, totals, ticket, event and notify.
@@ -126,7 +116,7 @@ async function applyConfirmed(
   const { orderId, order, userId, units, subtotal, seq } = args;
   // Before any write (stock included): where the ticket prints. The acting station when it is a Mostrador one, else the
   // order's own station if that is a Mostrador one, else nowhere (a manager at a Delivery PC on a legacy order): the add-on still succeeds.
-  const printStationId = await addonPrintStation(tx, args.actingStationId, order.stationId);
+  const printStationId = await printStationFor(tx, args.actingStationId, order.stationId);
   const stock = await adjustStockForOrder(tx, { orderId, add: units.map(toStockUnit), remove: [], userId });
   if (!stock.ok) return outOfStock(stock);
 

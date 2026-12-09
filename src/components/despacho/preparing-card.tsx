@@ -14,6 +14,7 @@ import type { DispatchOrder } from "@/lib/orders/dispatch-queries";
 import { AgeBadge, BigButton, CardError, ItemsSummary, OrderNumber, OriginChip, urgencyAccent } from "./card-parts";
 import { CancelOrderControl } from "./cancel-dialog";
 import { TandaField } from "./tanda-field";
+import { DeliveryFeeField } from "./delivery-fee-field";
 import { useCardAction } from "./use-card-action";
 
 type Props = {
@@ -78,6 +79,9 @@ export function PreparingCard({ order, now, canMarkReady, canAddProducts, canCan
         <WhereLine order={order} />
       </div>
       {order.fulfillment === "delivery" && <TandaField orderId={order.id} number={order.number} tanda={order.tanda} canEdit={canEditTanda} />}
+      {order.fulfillment === "delivery" && (
+        <DeliveryFeeField orderId={order.id} number={order.number} fee={order.deliveryFee} feeSet={order.deliveryFeeSet} canEdit={canAddProducts} />
+      )}
       <div className="mt-3 border-t border-line pt-3">
         <ItemsSummary items={order.items} />
       </div>

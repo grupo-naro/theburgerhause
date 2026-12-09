@@ -21,6 +21,8 @@ import { cancelOrder, type CancelOrderData } from "@/lib/orders/cancel-order";
 import { MAX_ASSIGN_ORDERS } from "@/lib/orders/dispatch-schemas";
 import { actorRefusal, actorSectorFor, type Sector } from "@/lib/orders/sector";
 import { parseTanda, setOrderTanda, type SetOrderTandaData } from "@/lib/orders/tanda";
+import { setDeliveryFee, type SetDeliveryFeeData } from "@/lib/orders/delivery-fee";
+import { parseFeePesos } from "@/lib/caja/approval";
 import { assignTanda, parseAssignTandaForm, type AssignTandaData } from "@/lib/orders/assign-tanda";
 
 /**
@@ -47,6 +49,9 @@ const INVALID_REQUEST = "Solicitud inválida";
 
 const ORDER_ROLES: Role[] = ["cajera", "encargada_delivery", "admin", "encargado"];
 const ASSIGN_ROLES: Role[] = ["encargada_delivery", "admin", "encargado"];
+/** The envío is the cashier's (she collects / verifies before approving); the delivery manager only sees it. */
+const FEE_ROLES: Role[] = ["cajera", "admin", "encargado"];
+const FEE_FORMAT_MESSAGE = "Escribí el precio del envío en pesos, sin puntos ni centavos.";
 
 const orderId = z.number().int().positive().max(2_147_483_647);
 const orderSchema = z.object({ orderId });
@@ -209,4 +214,24 @@ export async function assignTandaAction(_prev: unknown, formData: FormData): Pro
     console.error("[despacho] action failed", pgErrorCode(e) ?? "");
     return { ok: false, code: "UNEXPECTED", message: GENERIC_ERROR };
   }
+}
+
+/**
+ * Corrects the envío of an approved delivery order before it leaves. Form action: `(prev, formData)` with `orderId`
+ * and `feePesos` (whole pesos). Cashier, encargado and admin; the sector rule is applied by the core, which also
+ * re-prints the delivery ticket at a Mostrador station.
+ */
+export async function setDeliveryFeeAction(_prev: unknown, formData: FormData): Promise<ActionResult<SetDeliveryFeeData>> {
+  const auth = await authorize(FEE_ROLES);
+  if ("result" in auth) return auth.result;
+  const id = orderId.safeParse(Number(formData.get("orderId")));
+  if (!id.success) return invalid();
+  const raw = formData.get("feePesos");
+  const fee = typeof raw === "string" ? parseFeePesos(raw) : null;
+  if (fee === null) return { ok: false, code: "VALIDATION", message: FEE_FORMAT_MESSAGE };
+  const { session, sector } = auth;
+  return run(async () => {
+    const r = await setDeliveryFee(getDb(), { orderId: id.data, userId: session.user.id, stationId: session.stationId, sector, fee });
+    return r.ok ? r : { ok: false as const, code: r.code === "STATION_REQUIRED" ? ("UNEXPECTED" as const) : r.code, message: r.message };
+  });
 }
