@@ -1,0 +1,1 @@
+ALTER TABLE "orders" ADD COLUMN "delivery_fee_set" boolean DEFAULT true NOT NULL;

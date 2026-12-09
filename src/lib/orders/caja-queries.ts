@@ -32,6 +32,8 @@ export type CajaOrder = {
   pagerNumber: number | null;
   subtotal: number;
   deliveryFee: number;
+  /** False while the cashier has not typed the fee of a web delivery order (fee counts as 0 meanwhile). */
+  deliveryFeeSet: boolean;
   total: number;
   createdAt: string;
   minutesWaiting: number;
@@ -116,6 +118,7 @@ export const orderColumns = {
   pagerNumber: s.orders.pagerNumber,
   subtotal: s.orders.subtotal,
   deliveryFee: s.orders.deliveryFee,
+  deliveryFeeSet: s.orders.deliveryFeeSet,
   total: s.orders.total,
   createdAt: s.orders.createdAt,
   jobsPending: jobCount(`"print_jobs"."status" in ('pending','printing')`),
@@ -198,6 +201,7 @@ export async function hydrate(db: Db, rows: OrderRow[], now: Date): Promise<Caja
     pagerNumber: r.pagerNumber,
     subtotal: r.subtotal,
     deliveryFee: r.deliveryFee,
+    deliveryFeeSet: r.deliveryFeeSet,
     total: r.total,
     createdAt: r.createdAt.toISOString(),
     minutesWaiting: Math.max(0, Math.floor((now.getTime() - r.createdAt.getTime()) / 60_000)),

@@ -5,7 +5,7 @@ import * as s from "@/db/schema";
 import { orderTotals } from "@/domain/pricing";
 import { ORDERS_CHANNEL } from "@/lib/events/channels";
 import { notifyInTx } from "@/lib/events/notify";
-import { getAcceptingOrders, getBusinessDayCutoff, getSettings } from "@/lib/settings";
+import { getAcceptingOrders, getBusinessDayCutoff } from "@/lib/settings";
 import { outOfStockMessage, OutOfStockRollback, reserveStockForOrder } from "@/lib/stock/sales";
 import { createOrderSchema, fieldErrorsOf, type CreateOrderInput } from "./schemas";
 import { defaultToken, insertOrderItems, loadCatalog, pgError } from "./order-rows";
@@ -105,7 +105,9 @@ async function place(
   if (!resolved.ok) return fail("UNITS_INVALID", { unitIssues: resolved.issues });
 
   const isDelivery = input.fulfillment === "delivery";
-  const deliveryFee = isDelivery ? (await getSettings(tx)).deliveryFee : 0;
+  // The envío depends on the customer's zone: the cashier types it when approving. Until then a delivery order
+  // carries fee 0 with delivery_fee_set = false, so every subtotal + fee sum keeps working.
+  const deliveryFee = 0;
   const totals = orderTotals(
     resolved.units.map((u) => ({ basePrice: u.product.price, modifiers: u.modifiers })),
     deliveryFee,
@@ -136,6 +138,7 @@ async function place(
       pagerNumber: null,
       subtotal: totals.subtotal,
       deliveryFee,
+      deliveryFeeSet: !isDelivery,
       total: totals.total,
       createdAt: now,
     })

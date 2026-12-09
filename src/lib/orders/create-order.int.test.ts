@@ -123,7 +123,7 @@ afterAll(async () => {
 });
 
 describe("createOrder: happy path", () => {
-  it("creates a delivery order priced from the DB with the delivery fee", async () => {
+  it("creates a delivery order priced from the DB with the envío undecided (the cashier types it; the old fixed setting is ignored)", async () => {
     await setSetting("delivery_fee", 1500_00);
     const r = await createOrder(db(), input(fx), { now: NOW, newToken: () => "a".repeat(32) });
     const expected = orderTotals(
@@ -131,10 +131,10 @@ describe("createOrder: happy path", () => {
         { basePrice: 8500_00, modifiers: [{ priceDelta: 1200_00 }, { priceDelta: 0 }] },
         { basePrice: 8500_00, modifiers: [{ priceDelta: 300_00 }] },
       ],
-      1500_00,
+      0,
     );
     expect(r).toEqual({ ok: true, data: { publicToken: "a".repeat(32), number: 1, total: expected.total, duplicate: false } });
-    expect(expected.total).toBe(8500_00 * 2 + 1200_00 + 300_00 + 1500_00);
+    expect(expected.total).toBe(8500_00 * 2 + 1200_00 + 300_00);
 
     const [o] = await db().select().from(s.orders);
     expect(o).toMatchObject({
@@ -154,7 +154,8 @@ describe("createOrder: happy path", () => {
       addressNotes: "timbre roto",
       pagerNumber: null,
       subtotal: expected.subtotal,
-      deliveryFee: 1500_00,
+      deliveryFee: 0,
+      deliveryFeeSet: false,
       total: expected.total,
     });
     expect(o.createdAt.toISOString()).toBe(NOW.toISOString());
@@ -208,6 +209,7 @@ describe("createOrder: happy path", () => {
       fulfillment: "takeaway",
       paymentMethod: "cash",
       deliveryFee: 0,
+      deliveryFeeSet: true,
       address: null,
       crossStreets: null,
       addressNotes: null,
@@ -250,12 +252,13 @@ describe("createOrder: forged price fields (Review Focus 1)", () => {
       units: [{ productId: fx.ranchita, modifierIds: [fx.dips], note: "", price: 1, unitPrice: 1, total: 1, priceDelta: -5 }],
     });
     const r = await createOrder(db(), forged, {});
-    const expected = orderTotals([{ basePrice: 8500_00, modifiers: [{ priceDelta: 1200_00 }] }], 1000_00);
+    const expected = orderTotals([{ basePrice: 8500_00, modifiers: [{ priceDelta: 1200_00 }] }], 0);
     expect(r).toMatchObject({ ok: true, data: { total: expected.total } });
     const [o] = await db().select().from(s.orders);
     expect(o).toMatchObject({
       subtotal: expected.subtotal,
-      deliveryFee: 1000_00,
+      deliveryFee: 0,
+      deliveryFeeSet: false,
       total: expected.total,
       status: "pendiente_aprobacion",
       paymentStatus: "pending",

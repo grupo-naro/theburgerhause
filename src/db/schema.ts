@@ -248,6 +248,8 @@ export const orders = pgTable(
     tanda: smallint("tanda"),
     subtotal: integer("subtotal").notNull(),
     deliveryFee: integer("delivery_fee").notNull().default(0),
+    /** False only for a web delivery order whose fee (by zone) the cashier has not typed yet: it counts as 0 meanwhile. */
+    deliveryFeeSet: boolean("delivery_fee_set").notNull().default(true),
     total: integer("total").notNull(),
     cadetId: integer("cadet_id").references(() => cadets.id, { onDelete: "set null" }),
     approvedBy: integer("approved_by").references(() => users.id, { onDelete: "set null" }),

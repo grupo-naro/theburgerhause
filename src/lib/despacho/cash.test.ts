@@ -1,7 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { cashToCollect, needsCollection } from "./cash";
+import { cashDue, cashToCollect, needsCollection } from "./cash";
 
-const o = (paymentMethod: "cash" | "transfer", paymentStatus: "pending" | "paid", total: number) => ({ paymentMethod, paymentStatus, total });
+const o = (paymentMethod: "cash" | "transfer", paymentStatus: "pending" | "paid", total: number, deliveryFee = 0) => ({
+  fulfillment: "delivery" as "delivery" | "takeaway",
+  paymentMethod,
+  paymentStatus,
+  total,
+  deliveryFee,
+});
+
+describe("cashDue", () => {
+  it("a cash order still to pay: the whole total (products + envío)", () => {
+    expect(cashDue(o("cash", "pending", 2_850_000, 150_000))).toBe(2_850_000);
+  });
+  it("a transfer delivery order: only the envío, collected in cash by the cadet", () => {
+    expect(cashDue(o("transfer", "paid", 900_000, 50_000))).toBe(50_000);
+    expect(cashDue(o("transfer", "pending", 900_000, 50_000))).toBe(50_000);
+  });
+  it("a transfer delivery order with a free envío: nothing", () => {
+    expect(cashDue(o("transfer", "paid", 900_000, 0))).toBe(0);
+  });
+  it("cash already paid: nothing", () => {
+    expect(cashDue(o("cash", "paid", 900_000, 50_000))).toBe(0);
+  });
+  it("takeaway: the cash total when pending, nothing for a transfer", () => {
+    expect(cashDue({ ...o("transfer", "paid", 900_000), fulfillment: "takeaway" })).toBe(0);
+    expect(cashDue({ ...o("cash", "pending", 900_000), fulfillment: "takeaway" })).toBe(900_000);
+  });
+  it("rejects non-integer money", () => {
+    expect(() => cashDue(o("transfer", "paid", 100, 10.5))).toThrow();
+  });
+});
 
 describe("cashToCollect", () => {
   it("is 0 for an empty selection", () => expect(cashToCollect([])).toBe(0));
@@ -10,6 +39,9 @@ describe("cashToCollect", () => {
   });
   it("ignores cash already paid and transfers still pending", () => {
     expect(cashToCollect([o("cash", "paid", 100), o("transfer", "pending", 200)])).toBe(0);
+  });
+  it("adds the envío of transfer orders to the cash ones", () => {
+    expect(cashToCollect([o("cash", "pending", 1000), o("transfer", "paid", 9000, 500)])).toBe(1500);
   });
   it("keeps centavos exact (no float drift)", () => {
     expect(cashToCollect([o("cash", "pending", 10), o("cash", "pending", 20)])).toBe(30);
@@ -22,10 +54,10 @@ describe("cashToCollect", () => {
 
 describe("needsCollection", () => {
   it("only takeaway + cash + pending is collected at the counter", () => {
-    expect(needsCollection({ fulfillment: "takeaway", ...o("cash", "pending", 1) })).toBe(true);
-    expect(needsCollection({ fulfillment: "takeaway", ...o("cash", "paid", 1) })).toBe(false);
-    expect(needsCollection({ fulfillment: "takeaway", ...o("transfer", "paid", 1) })).toBe(false);
-    expect(needsCollection({ fulfillment: "delivery", ...o("cash", "pending", 1) })).toBe(false);
-    expect(needsCollection({ fulfillment: "takeaway", ...o("cash", "pending", 0) })).toBe(false); // nothing to charge
+    expect(needsCollection({ ...o("cash", "pending", 1), fulfillment: "takeaway" })).toBe(true);
+    expect(needsCollection({ ...o("cash", "paid", 1), fulfillment: "takeaway" })).toBe(false);
+    expect(needsCollection({ ...o("transfer", "paid", 1), fulfillment: "takeaway" })).toBe(false);
+    expect(needsCollection({ ...o("cash", "pending", 1), fulfillment: "delivery" })).toBe(false);
+    expect(needsCollection({ ...o("cash", "pending", 0), fulfillment: "takeaway" })).toBe(false); // nothing to charge
   });
 });

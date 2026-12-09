@@ -155,6 +155,13 @@
       "when": 1795030098604,
       "tag": "0021_purchase_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796775134990,
+      "tag": "0022_delivery_fee_set",
+      "breakpoints": true
     }
   ]
 }

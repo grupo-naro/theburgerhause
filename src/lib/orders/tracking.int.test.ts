@@ -114,8 +114,8 @@ describe("getOrderForTracking", () => {
       firstName: "Juana",
       addressLine: "Av. Siempreviva 742",
       subtotal: 8500_00 * 2 + 1200_00 + 300_00,
-      deliveryFee: 1500_00,
-      total: 8500_00 * 2 + 1200_00 + 300_00 + 1500_00,
+      deliveryFee: 0, // the envío is undecided until the cashier types it (the old fixed setting is ignored)
+      total: 8500_00 * 2 + 1200_00 + 300_00,
     });
     expect(new Date(dto!.createdAt).toISOString()).toBe(dto!.createdAt);
   });

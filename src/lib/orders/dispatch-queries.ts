@@ -25,6 +25,9 @@ export type DispatchOrder = {
   paymentStatus: "pending" | "paid";
   /** Centavos. */
   total: number;
+  /** Centavos; meaningful once `deliveryFeeSet` (the cashier typed it). */
+  deliveryFee: number;
+  deliveryFeeSet: boolean;
   createdAt: string;
   /** Whole minutes since the order was created (never negative): the total age of the order. */
   minutesWaiting: number;
@@ -179,6 +182,8 @@ export async function getDispatchBoard(db: Db, ctx: DispatchQueryContext = {}): 
     paymentMethod: o.paymentMethod,
     paymentStatus: o.paymentStatus,
     total: o.total,
+    deliveryFee: o.deliveryFee,
+    deliveryFeeSet: o.deliveryFeeSet,
     createdAt: o.createdAt,
     minutesWaiting: o.minutesWaiting,
     statusSince: new Date(meta.get(o.id)!.since).toISOString(),

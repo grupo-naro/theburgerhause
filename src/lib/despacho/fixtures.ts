@@ -10,6 +10,8 @@ export function order(over: Partial<DispatchOrder> & { id: number }): DispatchOr
     paymentMethod: "cash",
     paymentStatus: "pending",
     total: 100_000,
+    deliveryFee: 0,
+    deliveryFeeSet: true,
     createdAt: "2026-10-15T15:00:00.000Z",
     minutesWaiting: 0,
     statusSince: "2026-10-15T15:00:00.000Z",
