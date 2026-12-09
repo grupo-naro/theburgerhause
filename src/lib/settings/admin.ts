@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Db, DbTransaction } from "@/db/client";
 import * as s from "@/db/schema";
-import { pesosToCents } from "@/domain/money";
 import { UNEXPECTED, zodFieldErrors, type Result } from "@/lib/menu/admin";
 import { SETTING_KEYS, type Settings } from "./index";
 import { settingsInputSchema } from "./schemas";
@@ -22,14 +21,14 @@ export async function saveSettings(db: Conn, input: unknown): Promise<Result<nul
   const parsed = settingsInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, fieldErrors: zodFieldErrors(parsed.error.issues) };
   const v = parsed.data;
-  const values: Settings = {
+  // The envío is not a setting anymore (the cashier types it by zone): the stored delivery_fee is left as it is.
+  const values: Omit<Settings, "deliveryFee"> = {
     storeName: v.storeName,
     storeAddress: v.storeAddress,
     storePhone: v.storePhone,
     whatsapp: v.whatsapp,
     bankAlias: v.bankAlias,
     bankCbu: v.bankCbu,
-    deliveryFee: pesosToCents(v.deliveryFeePesos),
     acceptingOrders: v.acceptingOrders,
     openingHoursText: v.openingHoursText,
     businessDayCutoff: v.businessDayCutoff,
@@ -40,7 +39,7 @@ export async function saveSettings(db: Conn, input: unknown): Promise<Result<nul
     await asDb(db).transaction((tx) =>
       upsert(
         tx,
-        (Object.keys(SETTING_KEYS) as (keyof Settings)[]).map((field) => [SETTING_KEYS[field], values[field]]),
+        (Object.keys(values) as (keyof typeof values)[]).map((field) => [SETTING_KEYS[field], values[field]]),
       ),
     );
     return { ok: true, data: null };

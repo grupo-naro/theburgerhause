@@ -115,7 +115,7 @@ export function SummaryPanel({
           <div className={row}>
             <dt className="text-ink-muted">Envío</dt>
             <dd data-testid="checkout-delivery-fee" className="font-medium tabular-nums text-ink">
-              {preview.deliveryFee === 0 ? "Gratis" : formatARS(preview.deliveryFee)}
+              A confirmar según la zona
             </dd>
           </div>
         )}

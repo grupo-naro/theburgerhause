@@ -22,11 +22,6 @@ export const settingsInputSchema = z.object({
     .string()
     .trim()
     .regex(/^(\d{22})?$/, "El CBU/CVU tiene 22 dígitos, sin espacios"),
-  deliveryFeePesos: z
-    .number("Ingresá el costo de envío")
-    .int("El costo debe ser en pesos enteros")
-    .min(0, "No puede ser negativo")
-    .max(100_000_000, "Importe demasiado alto"),
   acceptingOrders: z.boolean(),
   openingHoursText: text(500),
   businessDayCutoff: z

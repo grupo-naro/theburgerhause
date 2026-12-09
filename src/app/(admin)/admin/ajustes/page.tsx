@@ -2,7 +2,6 @@ import { ActionButton } from "@/components/ui/action-button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getDb } from "@/db/client";
-import { centsToPesos } from "@/domain/money";
 import { hasAnalyticsPin } from "@/lib/analytics/pin";
 import { requireSessionOrRedirect } from "@/lib/auth/guards";
 import { getSettings } from "@/lib/settings";
@@ -48,7 +47,6 @@ export default async function AdminSettingsPage() {
           whatsapp: settings.whatsapp,
           bankAlias: settings.bankAlias,
           bankCbu: settings.bankCbu,
-          deliveryFeePesos: centsToPesos(settings.deliveryFee),
           acceptingOrders: settings.acceptingOrders,
           openingHoursText: settings.openingHoursText,
           businessDayCutoff: settings.businessDayCutoff,

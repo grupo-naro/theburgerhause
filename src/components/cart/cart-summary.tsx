@@ -39,7 +39,7 @@ export function CartSummary({ subtotal, count, canContinue, closed, onContinue }
           {formatARS(subtotal)}
         </span>
       </div>
-      <p className="mt-1 text-sm text-ink-muted">El envío se calcula en el siguiente paso.</p>
+      <p className="mt-1 text-sm text-ink-muted">El envío se confirma según la zona.</p>
       <div className="mt-4">
         {canContinue ? (
           <Link href="/checkout" data-testid="cart-continue" onClick={onContinue} className={cta}>

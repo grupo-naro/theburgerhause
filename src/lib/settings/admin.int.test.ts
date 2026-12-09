@@ -14,7 +14,6 @@ const input = (over: Record<string, unknown> = {}) => ({
   whatsapp: "5491155551234",
   bankAlias: "burger.828",
   bankCbu: "0123456789012345678901",
-  deliveryFeePesos: 1500,
   acceptingOrders: true,
   openingHoursText: "Lun a Dom 20 a 00",
   businessDayCutoff: "06:00",
@@ -55,28 +54,33 @@ describe("saveSettings", () => {
       whatsapp: "5491155551234",
       bankAlias: "burger.828",
       bankCbu: "0123456789012345678901",
-      deliveryFee: 150000,
+      deliveryFee: 0, // not a form field anymore (the envío is typed by the cashier, by zone)
       acceptingOrders: true,
       openingHoursText: "Lun a Dom 20 a 00",
       businessDayCutoff: "06:00",
       basePrepMinutes: 30,
       deliveryTravelMinutes: 20,
     });
+    expect(await db().select().from(s.settings).where(eq(s.settings.key, "delivery_fee"))).toHaveLength(0);
+  });
+  it("leaves an old stored delivery_fee untouched (ignored, kept for a rollback)", async () => {
+    await db().insert(s.settings).values({ key: "delivery_fee", value: 150000 });
+    await saveSettings(db(), input({ deliveryFeePesos: 9 }));
     const [fee] = await db().select().from(s.settings).where(eq(s.settings.key, "delivery_fee"));
     expect(fee.value).toBe(150000);
   });
   it("overwrites on a second save (upsert, one row per key)", async () => {
     await saveSettings(db(), input());
-    await saveSettings(db(), input({ deliveryFeePesos: 0, acceptingOrders: false, bankAlias: "" }));
+    await saveSettings(db(), input({ acceptingOrders: false, bankAlias: "" }));
     const got = await getSettings(db());
-    expect(got).toMatchObject({ deliveryFee: 0, acceptingOrders: false, bankAlias: "" });
-    expect(await db().select().from(s.settings)).toHaveLength(12);
+    expect(got).toMatchObject({ acceptingOrders: false, bankAlias: "" });
+    expect(await db().select().from(s.settings)).toHaveLength(11);
   });
-  it("rejects an invalid CBU / alias / fee with field errors and writes nothing", async () => {
-    const r = await saveSettings(db(), input({ bankCbu: "123", bankAlias: "no valido", deliveryFeePesos: -5 }));
+  it("rejects an invalid CBU / alias with field errors and writes nothing", async () => {
+    const r = await saveSettings(db(), input({ bankCbu: "123", bankAlias: "no valido" }));
     expect(r).toMatchObject({
       ok: false,
-      fieldErrors: { bankCbu: expect.any(String), bankAlias: expect.any(String), deliveryFeePesos: expect.any(String) },
+      fieldErrors: { bankCbu: expect.any(String), bankAlias: expect.any(String) },
     });
     expect(await db().select().from(s.settings)).toHaveLength(0);
   });
@@ -86,12 +90,6 @@ describe("saveSettings", () => {
       fieldErrors: { basePrepMinutes: expect.any(String), deliveryTravelMinutes: expect.any(String) },
     });
   });
-  it("rejects fractional pesos", async () => {
-    expect(await saveSettings(db(), input({ deliveryFeePesos: 10.5 }))).toMatchObject({
-      ok: false,
-      fieldErrors: { deliveryFeePesos: expect.any(String) },
-    });
-  });
 });
 
 describe("setAcceptingOrders", () => {
@@ -99,7 +97,7 @@ describe("setAcceptingOrders", () => {
     await saveSettings(db(), input());
     expect((await setAcceptingOrders(db(), false)).ok).toBe(true);
     expect(await getAcceptingOrders(db())).toBe(false);
-    expect(await getSettings(db())).toMatchObject({ acceptingOrders: false, storeName: "Burger Local", deliveryFee: 150000 });
+    expect(await getSettings(db())).toMatchObject({ acceptingOrders: false, storeName: "Burger Local" });
     expect((await setAcceptingOrders(db(), true)).ok).toBe(true);
     expect(await getAcceptingOrders(db())).toBe(true);
   });

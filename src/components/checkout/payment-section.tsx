@@ -90,6 +90,11 @@ export function PaymentSection({ form, errors, info, onChange }: Props) {
             {copied === "alias" ? "Alias copiado" : copied === "cbu" ? "CBU copiado" : ""}
           </p>
           <p className="px-1 text-sm font-medium text-ink">Un cajero verificará tu pago antes de preparar el pedido.</p>
+          {form.fulfillment === "delivery" && (
+            <p data-testid="fee-cash-note" className="px-1 text-sm font-medium text-ink">
+              El envío se paga en efectivo al repartidor.
+            </p>
+          )}
         </div>
       )}
     </CheckoutSection>

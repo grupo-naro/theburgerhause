@@ -15,7 +15,6 @@ export type SettingsFormValues = {
   whatsapp: string;
   bankAlias: string;
   bankCbu: string;
-  deliveryFeePesos: number;
   acceptingOrders: boolean;
   openingHoursText: string;
   businessDayCutoff: string;
@@ -81,11 +80,8 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
       </Card>
 
       <Card className="flex flex-col gap-4">
-        <h2 className="font-display text-xl font-extrabold">Envío y pedidos</h2>
+        <h2 className="font-display text-xl font-extrabold">Pedidos</h2>
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Costo de envío ($)" htmlFor="deliveryFeePesos" hint="En pesos enteros. 0 = envío sin cargo." error={fe.deliveryFeePesos}>
-            <Input id="deliveryFeePesos" name="deliveryFeePesos" type="number" inputMode="numeric" required defaultValue={pick("deliveryFeePesos")} hasHint error={fe.deliveryFeePesos} />
-          </Field>
           <Field
             label="Cierre del día de trabajo"
             htmlFor="businessDayCutoff"

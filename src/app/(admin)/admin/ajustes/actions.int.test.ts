@@ -8,6 +8,7 @@ vi.mock("@/lib/settings/admin", async (importOriginal) => {
   return { ...m, saveSettings: vi.fn(m.saveSettings), setAcceptingOrders: vi.fn(m.setAcceptingOrders) };
 });
 
+import { eq } from "drizzle-orm";
 import { closeDb } from "@/db/client";
 import * as s from "@/db/schema";
 import { resetDb, testDb } from "@/db/test-utils";
@@ -41,7 +42,6 @@ const valid = (over: Record<string, string> = {}) =>
     whatsapp: "5491155551234",
     bankAlias: "burger.828",
     bankCbu: "0123456789012345678901",
-    deliveryFeePesos: "1500",
     acceptingOrders: "on",
     openingHoursText: "Lun a Dom",
     businessDayCutoff: "06:00",
@@ -90,16 +90,16 @@ describe("authorization", () => {
 });
 
 describe("saveSettingsAction", () => {
-  it("saves, converts pesos to cents, invalidates once and reports success", async () => {
+  it("saves, invalidates once and reports success; the envío is not a setting anymore", async () => {
     asAdmin();
     expect(await saveSettingsAction(prev, valid())).toEqual({ message: "Ajustes guardados" });
     expect(invalidateSettings).toHaveBeenCalledTimes(1);
     expect(await getSettings(testDb())).toMatchObject({
       bankAlias: "burger.828",
       bankCbu: "0123456789012345678901",
-      deliveryFee: 150000,
       acceptingOrders: true,
     });
+    expect(await testDb().select().from(s.settings).where(eq(s.settings.key, "delivery_fee"))).toHaveLength(0);
   });
   it("an unchecked box means not accepting orders", async () => {
     asAdmin();
@@ -110,20 +110,14 @@ describe("saveSettingsAction", () => {
   });
   it("validation failure: field errors, values echoed, nothing invalidated or stored", async () => {
     asAdmin();
-    const r = await saveSettingsAction(prev, valid({ bankCbu: "123", deliveryFeePesos: "-1", storeName: "" }));
+    const r = await saveSettingsAction(prev, valid({ bankCbu: "123", storeName: "" }));
     expect(r.fieldErrors).toMatchObject({
       bankCbu: expect.any(String),
-      deliveryFeePesos: expect.any(String),
       storeName: expect.any(String),
     });
     expect(r.values?.bankCbu).toBe("123");
     expect(invalidateSettings).not.toHaveBeenCalled();
     expect(await testDb().select().from(s.settings)).toHaveLength(0);
-  });
-  it("a blank fee is a validation error, not zero", async () => {
-    asAdmin();
-    const r = await saveSettingsAction(prev, valid({ deliveryFeePesos: "" }));
-    expect(r.fieldErrors?.deliveryFeePesos).toBeTruthy();
   });
 });
 

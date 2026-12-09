@@ -10,6 +10,7 @@ import { ContactButtons, WhatsappButton } from "./contact-buttons";
 import { FulfillmentBlock } from "./fulfillment-block";
 import { OrderSummary } from "./order-summary";
 import { PaymentBlock } from "./payment-block";
+import { customerFeeNote } from "@/lib/orders/fee-copy";
 import { StatusPoller } from "./status-poller";
 import { Timeline } from "./timeline";
 
@@ -96,6 +97,7 @@ export function TrackingView({
                 total={order.total}
                 pendingAddonTotal={order.pendingAddons.reduce((n, a) => n + a.subtotal, 0)}
                 bank={bank ? { alias: bank.bankAlias, cbu: bank.bankCbu } : null}
+                feeNote={customerFeeNote(order)}
               />
             </>
           )}

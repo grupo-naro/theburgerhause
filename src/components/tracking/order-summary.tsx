@@ -1,4 +1,5 @@
 import { formatARS } from "@/domain/money";
+import { customerFeeValue } from "@/lib/orders/fee-copy";
 import type { TrackingOrder } from "@/lib/orders/tracking";
 
 const row = "flex items-baseline justify-between gap-3";
@@ -53,7 +54,7 @@ export function OrderSummary({ order }: { order: TrackingOrder }) {
           <div className={row}>
             <dt className="text-ink-muted">Envío</dt>
             <dd data-testid="order-delivery-fee" className="font-medium tabular-nums text-ink">
-              {order.deliveryFee === 0 ? "Gratis" : formatARS(order.deliveryFee)}
+              {customerFeeValue(order.deliveryFee, order.deliveryFeeSet)}
             </dd>
           </div>
         )}

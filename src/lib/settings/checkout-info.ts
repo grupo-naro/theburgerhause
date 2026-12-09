@@ -3,16 +3,16 @@ import { getSettings, type Settings } from "./index";
 
 /**
  * The ONLY settings the public checkout page may see. Everything else (store name, accepting_orders,
- * future keys) stays out of the serialized props on purpose. Money in centavos.
+ * future keys) stays out of the serialized props on purpose. No envío: it depends on the zone and the cashier
+ * confirms it.
  */
 export type CheckoutInfo = Pick<
   Settings,
-  "deliveryFee" | "bankAlias" | "bankCbu" | "storeAddress" | "openingHoursText"
+  "bankAlias" | "bankCbu" | "storeAddress" | "openingHoursText"
 >;
 
 export function toCheckoutInfo(s: Settings): CheckoutInfo {
   return {
-    deliveryFee: s.deliveryFee,
     bankAlias: s.bankAlias,
     bankCbu: s.bankCbu,
     storeAddress: s.storeAddress,

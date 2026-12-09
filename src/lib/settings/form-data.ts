@@ -9,7 +9,6 @@ const num = (fd: FormData, key: string): number => {
 };
 
 export function settingsFromForm(fd: FormData) {
-  const fee = text(fd, "deliveryFeePesos").trim();
   return {
     storeName: text(fd, "storeName"),
     storeAddress: text(fd, "storeAddress"),
@@ -17,7 +16,6 @@ export function settingsFromForm(fd: FormData) {
     whatsapp: text(fd, "whatsapp"),
     bankAlias: text(fd, "bankAlias"),
     bankCbu: text(fd, "bankCbu"),
-    deliveryFeePesos: fee === "" ? Number.NaN : Number(fee),
     acceptingOrders: fd.has("acceptingOrders"),
     openingHoursText: text(fd, "openingHoursText"),
     businessDayCutoff: text(fd, "businessDayCutoff"),

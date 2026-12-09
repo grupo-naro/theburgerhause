@@ -18,7 +18,7 @@ const FORM_ID = "checkout-form";
 
 /** `/checkout`: one page, numbered sections, summary on the side. Server reads are passed in as `info`. */
 export function CheckoutContent({ info }: { info: CheckoutInfo }) {
-  const c = useCheckout(info.deliveryFee);
+  const c = useCheckout();
   const index = useMenuIndex();
   const router = useRouter();
   const { cart } = c;

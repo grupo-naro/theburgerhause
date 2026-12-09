@@ -75,7 +75,7 @@ function focusField(key: FieldKey | null): void {
  * server), the idempotent submit and the mapping of every server answer to something the customer
  * can act on. The server is the authority; totals shown here are only a preview.
  */
-export function useCheckout(deliveryFee: number) {
+export function useCheckout() {
   const cart = useCart();
   const index = useMenuIndex();
   const ordersOpen = useOrdersOpen();
@@ -100,8 +100,8 @@ export function useCheckout(deliveryFee: number) {
   const keyHolder = useRef<ReturnType<typeof createKeyHolder> | null>(null);
 
   const preview = useMemo(
-    () => checkoutPreview(cart.lines, index, form.fulfillment, deliveryFee),
-    [cart.lines, index, form.fulfillment, deliveryFee],
+    () => checkoutPreview(cart.lines, index, form.fulfillment),
+    [cart.lines, index, form.fulfillment],
   );
 
   function update(patch: Partial<CheckoutForm>) {

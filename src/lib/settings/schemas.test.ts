@@ -8,7 +8,6 @@ const base = {
   whatsapp: "",
   bankAlias: "",
   bankCbu: "",
-  deliveryFeePesos: 0,
   acceptingOrders: true,
   openingHoursText: "",
   businessDayCutoff: "06:00",
@@ -46,11 +45,10 @@ describe("settingsInputSchema", () => {
     expect(settingsInputSchema.parse({ ...base, storeName: "  Local  " }).storeName).toBe("Local");
     expect(settingsInputSchema.safeParse({ ...base, storeName: "  " }).success).toBe(false);
   });
-  it("delivery fee: whole non-negative pesos", () => {
-    expect(settingsInputSchema.safeParse({ ...base, deliveryFeePesos: 1500 }).success).toBe(true);
-    for (const deliveryFeePesos of [-1, 1.5, Number.NaN, 100_000_001]) {
-      expect(settingsInputSchema.safeParse({ ...base, deliveryFeePesos }).success).toBe(false);
-    }
+  it("the envío is not a setting anymore (typed by the cashier, by zone): the form is valid without it", () => {
+    const r = settingsInputSchema.safeParse({ ...base, deliveryFeePesos: 1500 }); // an old form field is dropped
+    expect(r.success).toBe(true);
+    expect(r.success && "deliveryFeePesos" in r.data).toBe(false);
   });
   it("bounds the text lengths", () => {
     expect(settingsInputSchema.safeParse({ ...base, storeName: "x".repeat(81) }).success).toBe(false);

@@ -38,6 +38,8 @@ export type TrackingOrder = {
   groups: TrackingGroup[];
   subtotal: number;
   deliveryFee: number;
+  /** False until the cashier confirms the envío (by zone) of a delivery order: show "A confirmar según la zona". */
+  deliveryFeeSet: boolean;
   total: number;
   /** Add-ons awaiting payment (transfer). Shown apart; NOT part of subtotal/total. Names and quantities only. */
   /** ISO 8601: version token of the page (same value the status endpoint serves); the poller refreshes when it moves. */
@@ -76,6 +78,7 @@ export async function getOrderForTracking(db: Db, token: string): Promise<Tracki
       address: s.orders.address,
       subtotal: s.orders.subtotal,
       deliveryFee: s.orders.deliveryFee,
+      deliveryFeeSet: s.orders.deliveryFeeSet,
       total: s.orders.total,
       itemId: s.orderItems.id,
       productId: s.orderItems.productId,
@@ -141,6 +144,7 @@ export async function getOrderForTracking(db: Db, token: string): Promise<Tracki
     groups,
     subtotal: head.subtotal,
     deliveryFee: head.deliveryFee,
+    deliveryFeeSet: head.deliveryFeeSet,
     total: head.total,
     updatedAt: head.updatedAt.toISOString(),
     pendingAddons,

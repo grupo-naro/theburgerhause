@@ -23,8 +23,7 @@ describe("loadCheckoutInfo", () => {
         { key: "opening_hours_text", value: "Lun a Dom 20 a 00" },
       ]);
     const info = await loadCheckoutInfo(testDb());
-    expect(info).toEqual({
-      deliveryFee: 150000,
+    expect(info).toEqual({ // no envío: it is confirmed by zone (the old fixed delivery_fee is not exposed)
       bankAlias: "burger.828",
       bankCbu: "0000003100012345678901",
       storeAddress: "Av. Siempreviva 742",
@@ -33,7 +32,6 @@ describe("loadCheckoutInfo", () => {
     expect(Object.keys(info).sort()).toEqual([
       "bankAlias",
       "bankCbu",
-      "deliveryFee",
       "openingHoursText",
       "storeAddress",
     ]);
@@ -41,7 +39,6 @@ describe("loadCheckoutInfo", () => {
 
   it("falls back to the defaults on an empty table", async () => {
     expect(await loadCheckoutInfo(testDb())).toEqual({
-      deliveryFee: 0,
       bankAlias: "",
       bankCbu: "",
       storeAddress: "",
