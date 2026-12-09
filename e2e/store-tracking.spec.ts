@@ -87,7 +87,7 @@ test("checkout lands on the tracking page: number, welcome headline, grouped sum
   await expect(page.getByTestId("whatsapp-button")).toHaveAttribute(
     "href",
     `https://wa.me/${settings.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(
-      `Hola! Quería consultar sobre mi pedido #${order.number} a nombre de ${firstName}, a la dirección Av. Rivadavia 1234, 3B`,
+      `Hola! Quería consultar sobre mi pedido a nombre de ${firstName}, a la dirección Av. Rivadavia 1234, 3B`,
     )}`,
   );
   await expect(page.getByTestId("back-to-menu")).toHaveAttribute("href", "/");

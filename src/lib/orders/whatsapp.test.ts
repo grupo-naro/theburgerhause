@@ -38,23 +38,23 @@ describe("normalizeWhatsapp", () => {
 describe("orderWhatsappLink", () => {
   const text = (href: string | null) => new URL(href!).searchParams.get("text") ?? "";
 
-  it("builds a wa.me link with the order number, name and address prefilled", () => {
-    const href = orderWhatsappLink("+54 9 11 5555-1234", { number: 123, name: "Juana", address: "Av. Siempre Viva 742" });
+  it("builds a wa.me link with the name and address prefilled, without the order number", () => {
+    const href = orderWhatsappLink("+54 9 11 5555-1234", { name: "Juana", address: "Av. Siempre Viva 742" });
     expect(href).toMatch(/^https:\/\/wa\.me\/5491155551234\?text=/);
-    expect(text(href)).toBe("Hola! Quería consultar sobre mi pedido #123 a nombre de Juana, a la dirección Av. Siempre Viva 742");
+    expect(text(href)).toBe("Hola! Quería consultar sobre mi pedido a nombre de Juana, a la dirección Av. Siempre Viva 742");
   });
 
   it("leaves out the address for pickup orders and the name when it is missing", () => {
-    expect(text(orderWhatsappLink("1155551234", { number: 7, name: "Juana", address: null }))).toBe(
-      "Hola! Quería consultar sobre mi pedido #7 a nombre de Juana",
+    expect(text(orderWhatsappLink("1155551234", { name: "Juana", address: null }))).toBe(
+      "Hola! Quería consultar sobre mi pedido a nombre de Juana",
     );
-    expect(text(orderWhatsappLink("1155551234", { number: 7, name: " ", address: "  " }))).toBe(
-      "Hola! Quería consultar sobre mi pedido #7",
+    expect(text(orderWhatsappLink("1155551234", { name: " ", address: "  " }))).toBe(
+      "Hola! Quería consultar sobre mi pedido",
     );
   });
 
   it("is null when the store has no WhatsApp configured", () => {
-    expect(orderWhatsappLink("", { number: 1, name: "Juana", address: null })).toBeNull();
-    expect(orderWhatsappLink("  - ", { number: 1, name: "Juana", address: null })).toBeNull();
+    expect(orderWhatsappLink("", { name: "Juana", address: null })).toBeNull();
+    expect(orderWhatsappLink("  - ", { name: "Juana", address: null })).toBeNull();
   });
 });
