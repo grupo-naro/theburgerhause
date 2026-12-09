@@ -12,7 +12,7 @@ test.afterEach(async ({ page }) => {
   if (await resume.isVisible()) await resume.click();
 });
 
-test("saves store data, alias/CBU, delivery fee and the toggle, and they persist after reload", async ({ page }) => {
+test("saves store data, alias/CBU and the toggle, and they persist after reload; the envío is not a setting anymore", async ({ page }) => {
   await page.goto("/admin/ajustes");
   await expect(page.getByRole("heading", { name: "Ajustes", level: 1 })).toBeVisible();
   await shot(page, "admin-ajustes");
@@ -24,18 +24,16 @@ test("saves store data, alias/CBU, delivery fee and the toggle, and they persist
   await page.getByLabel("Horarios").fill("Lun a Dom de 20 a 00");
   await page.getByLabel("Alias").fill("burger.house.828");
   await page.getByLabel("CBU / CVU").fill("0000003100012345678901");
-  await page.getByLabel("Costo de envío ($)").fill("1500");
+  await expect(page.getByLabel("Costo de envío ($)")).toHaveCount(0); // typed by the cashier, by zone
   await page.getByRole("button", { name: "Guardar ajustes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Ajustes guardados" })).toBeVisible();
 
-  expect(await settingValue("delivery_fee")).toBe(150000);
   expect(await settingValue("bank_cbu")).toBe("0000003100012345678901");
 
   await page.reload();
   await expect(page.getByLabel("Nombre del local")).toHaveValue("The Burger House 828 E2E");
   await expect(page.getByLabel("Alias")).toHaveValue("burger.house.828");
   await expect(page.getByLabel("CBU / CVU")).toHaveValue("0000003100012345678901");
-  await expect(page.getByLabel("Costo de envío ($)")).toHaveValue("1500");
   await expect(page.getByLabel("WhatsApp")).toHaveValue("5491155551234");
   await expect(page.getByLabel("Horarios")).toHaveValue("Lun a Dom de 20 a 00");
 });
@@ -59,11 +57,10 @@ test("the quick toggle pauses and resumes orders, and the form follows it", asyn
   expect(await settingValue("accepting_orders")).toBe(true);
 });
 
-test("invalid CBU, alias and fee show inline errors and keep what was typed", async ({ page }) => {
+test("invalid CBU and alias show inline errors and keep what was typed", async ({ page }) => {
   await page.goto("/admin/ajustes");
   await page.getByLabel("Alias").fill("alias invalido");
   await page.getByLabel("CBU / CVU").fill("123");
-  await page.getByLabel("Costo de envío ($)").fill("-5");
   await page.getByRole("button", { name: "Guardar ajustes" }).click();
   await expect(page.getByText("El CBU/CVU tiene 22 dígitos, sin espacios")).toBeVisible();
   await expect(page.getByText("Solo letras, números, punto, guion y guion bajo").first()).toBeVisible();

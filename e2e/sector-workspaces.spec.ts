@@ -3,7 +3,7 @@ import { expect, test, type BrowserContext, type Locator } from "@playwright/tes
 import { eq } from "drizzle-orm";
 import * as s from "../src/db/schema";
 import { noHorizontalOverflow } from "./helpers/checkout";
-import { audioContexts, beeps, countEventSources, openDelivery, openRetiro, orderById, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, stubAudio } from "./helpers/caja";
+import { audioContexts, beeps, countEventSources, openDelivery, openRetiro, orderById, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, stubAudio, typeDeliveryFee } from "./helpers/caja";
 import { db, findStation } from "./helpers/db";
 import { cleanBoard, dcard, lane, openPedidos, placeApproved, populateBoard, runCleanups, tag } from "./helpers/despacho";
 import { staffContext } from "./helpers/journey";
@@ -87,8 +87,10 @@ test.describe("distribution by order type", () => {
       const t = await placeRetiroOrder({ paymentMethod: "cash" });
       await openRetiro(mostrador);
 
+      await typeDeliveryFee(orderCard(mostrador, d.number));
       await orderCard(mostrador, d.number).getByTestId("approve").click();
       await expect(orderCard(mostrador, d.number)).toHaveCount(0);
+      await typeDeliveryFee(orderCard(mostrador, t.number));
       await orderCard(mostrador, t.number).getByTestId("approve").click();
       await expect(orderCard(mostrador, t.number)).toHaveCount(0);
 
@@ -420,6 +422,7 @@ test.describe("delivery por tarea — cajera", () => {
     await openRetiro(page);
     await expect(page.getByTestId("pending-count")).toHaveText("1");
     await expect(page).toHaveTitle(/^\(1\) /);
+    await typeDeliveryFee(orderCard(page, d.number));
     await orderCard(page, d.number).getByTestId("approve").click();
     await expect(orderCard(page, d.number)).toHaveCount(0);
 
@@ -430,5 +433,35 @@ test.describe("delivery por tarea — cajera", () => {
     await expect(card.getByRole("button", { name: /Agregar productos/ })).toBeVisible();
     await expect(card.getByRole("button", { name: /Cancelar el pedido/ })).toBeVisible();
     await expect(card.getByTestId("mark-ready")).toHaveCount(0);
+  });
+
+  test("the cashier corrects the envío on the preparing card: total follows and one updated delivery ticket prints; the delivery manager only reads it", async ({ page, browser, baseURL }) => {
+    const o = await placeApproved({ fulfillment: "delivery", paymentMethod: "transfer" }); // envío $1.500
+    const before = (await printJobsOf(o.id)).filter((j) => j.type === "delivery").length;
+    await openPedidos(page);
+    const input = dcard(page, o.number).getByTestId("delivery-fee-input");
+    await expect(input).toHaveValue("1500");
+    await input.fill("2000");
+    await input.press("Enter");
+    await expect.poll(async () => (await orderById(o.id)).deliveryFee).toBe(2000_00);
+    const row = await orderById(o.id);
+    expect(row.total).toBe(row.subtotal + 2000_00);
+    await expect.poll(async () => (await printJobsOf(o.id)).filter((j) => j.type === "delivery").length).toBe(before + 1);
+    const latest = (await printJobsOf(o.id)).filter((j) => j.type === "delivery").at(-1)!;
+    const payload = JSON.stringify(latest.payload);
+    expect(payload).toContain("TICKET ACTUALIZADO");
+    expect(payload).toContain("Cobrar envío en efectivo");
+    await expect(input).toHaveValue("2000"); // after the refresh
+
+    const ctx = await staffContext(browser, baseURL, "encargada");
+    try {
+      const enc = await ctx.newPage();
+      await enc.goto("/delivery");
+      const card = dcard(enc, o.number);
+      await expect(card.getByTestId("delivery-fee-readonly")).toHaveText(/Envío: \$\s?2\.000/);
+      await expect(card.getByTestId("delivery-fee-input")).toHaveCount(0);
+    } finally {
+      await ctx.close();
+    }
   });
 });

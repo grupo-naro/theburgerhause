@@ -4,7 +4,7 @@ import * as s from "../src/db/schema";
 import { FileBackend } from "../packages/print-agent/src/printer/file";
 import { PrintError, type PrinterBackend, type PrintContext } from "../packages/print-agent/src/printer/types";
 import { freshStationToken, resetStationAgentState, settleStationJobs } from "./helpers/agent";
-import { openRetiro, orderCard, parkPendingOrders, placeRetiroOrder, printJobsOf, recentRow } from "./helpers/caja";
+import { openRetiro, orderCard, parkPendingOrders, placeRetiroOrder, printJobsOf, recentRow, typeDeliveryFee } from "./helpers/caja";
 import { db } from "./helpers/db";
 import { cleanBoard, runCleanups } from "./helpers/despacho";
 import { cleanupAgents, latin1, launchAgent, printedFiles, readPrinted, tempDir } from "./helpers/journey";
@@ -23,6 +23,7 @@ test.afterAll(() => resetStationAgentState(STATION));
 
 async function approve(page: Page, number: number) {
   const card = orderCard(page, number);
+  await typeDeliveryFee(card);
   await card.getByTestId("approve").click();
   await expect(card).toHaveCount(0);
 }

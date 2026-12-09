@@ -63,13 +63,13 @@ test("full happy path: delivery paid by transfer creates exactly the right order
   await expect(page).toHaveURL(/\/checkout$/);
   await expect(submitButton(page)).toBeVisible();
 
-  // Summary: three different units, totals from the domain pricing with the delivery fee.
+  // Summary: three different units, totals from the domain pricing; the envío is confirmed later, by zone.
   const subtotal = 2 * RANCHITA + DIPS + MELT;
   await expect(page.getByTestId("summary-line")).toHaveCount(3);
   await expect(page.getByTestId("checkout-subtotal")).toHaveText(formatARS(subtotal));
-  await expect(page.getByTestId("checkout-delivery-fee")).toHaveText(formatARS(settings.deliveryFee));
-  await expect(page.getByTestId("checkout-total")).toHaveText(formatARS(subtotal + settings.deliveryFee));
-  await expect(submitButton(page)).toHaveText(`Confirmar pedido · ${formatARS(subtotal + settings.deliveryFee)}`);
+  await expect(page.getByTestId("checkout-delivery-fee")).toHaveText("A confirmar según la zona");
+  await expect(page.getByTestId("checkout-total")).toHaveText(formatARS(subtotal));
+  await expect(submitButton(page)).toHaveText(`Confirmar pedido · ${formatARS(subtotal)}`);
   await shot(page, "checkout-delivery-desktop");
 
   await fillDelivery(page, { address: "Av. Rivadavia 1234, 3B", crossStreets: "Mitre y Sarmiento", notes: "Timbre roto, tocar fuerte" });
@@ -81,6 +81,7 @@ test("full happy path: delivery paid by transfer creates exactly the right order
   await expect(page.getByTestId("bank-alias")).toHaveText(settings.bankAlias);
   await expect(page.getByTestId("bank-cbu")).toHaveText(settings.bankCbu);
   await expect(page.getByText("Un cajero verificará tu pago antes de preparar el pedido")).toBeVisible();
+  await expect(page.getByTestId("fee-cash-note")).toHaveText("El envío se paga en efectivo al repartidor.");
   await page.getByTestId("bank-alias-copy").click();
   await expect(page.getByTestId("bank-alias-copy")).toHaveText("¡Copiado!");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(settings.bankAlias);
@@ -116,8 +117,9 @@ test("full happy path: delivery paid by transfer creates exactly the right order
     crossStreets: "Mitre y Sarmiento",
     addressNotes: "Timbre roto, tocar fuerte",
     subtotal,
-    deliveryFee: settings.deliveryFee,
-    total: subtotal + settings.deliveryFee,
+    deliveryFee: 0,
+    deliveryFeeSet: false,
+    total: subtotal,
   });
   const items = await itemsOfOrder(order.id);
   expect(items.map((i) => i.nameSnapshot)).toEqual(["Ranchita simple", "Ranchita simple", "Melt simple"]);

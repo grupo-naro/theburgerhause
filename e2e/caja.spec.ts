@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatARS } from "../src/domain/money";
-import { audioContexts, beeps, eventsOf, failPrintJob, markJobsDone, openRetiro, orderById, orderCard, parkPendingOrders, placeRetiroOrder, printJobsOf, recentRow, stubAudio } from "./helpers/caja";
+import { audioContexts, beeps, eventsOf, failPrintJob, markJobsDone, openRetiro, orderById, orderCard, parkPendingOrders, placeRetiroOrder, printJobsOf, recentRow, stubAudio, typeDeliveryFee } from "./helpers/caja";
 import { findStation, findUser } from "./helpers/db";
 import { currentStep, headline, openTracking } from "./helpers/tracking";
 import { authFile } from "./helpers/users";
@@ -14,6 +14,7 @@ const pendingCount = (page: Page) => page.getByTestId("pending-count");
 async function approveFromUi(page: Page, number: number, opts: { verify?: boolean } = {}) {
   const card = orderCard(page, number);
   if (opts.verify) await card.getByRole("checkbox").check();
+  await typeDeliveryFee(card);
   await card.getByTestId("approve").click();
   await expect(card).toHaveCount(0);
 }
@@ -127,6 +128,7 @@ test.describe("approve", () => {
     await expect(card.getByTestId("approve")).toHaveText("Aprobar");
     await expect(card.getByText("El cobro queda pendiente (lo cobra el cadete / en el local)")).toBeVisible();
     await expect(card.getByRole("checkbox")).toHaveCount(0);
+    await typeDeliveryFee(card);
     await card.getByTestId("approve").click();
 
     await expect(card).toHaveCount(0);
@@ -196,6 +198,7 @@ test.describe("approve", () => {
       if (r.method() === "POST" && r.headers()["next-action"]) actions.push(r.url());
     });
 
+    await typeDeliveryFee(orderCard(page, a.number));
     await orderCard(page, a.number).getByTestId("approve").dblclick();
     await expect(orderCard(page, a.number)).toHaveCount(0);
     await expect(recentRow(page, a.number)).toBeVisible();

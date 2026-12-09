@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { orderCard, parkPendingOrders, placeRetiroOrder } from "./helpers/caja";
+import { orderCard, parkPendingOrders, placeRetiroOrder, typeDeliveryFee } from "./helpers/caja";
 import { authFile } from "./helpers/users";
 
 test.use({ storageState: authFile("cajera") });
@@ -22,6 +22,7 @@ test("a web takeaway order is approved and followed on Mostrador", async ({ page
   await expect(page.getByTestId("pending-app-banner")).toBeHidden();
 
   const card = orderCard(page, order.number);
+  await typeDeliveryFee(card);
   await card.getByTestId("approve").click();
   await expect(card).toHaveCount(0);
 

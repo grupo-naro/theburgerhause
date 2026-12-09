@@ -30,6 +30,8 @@ test.beforeEach(cleanBoard);
 test.afterAll(cleanBoard);
 test.afterEach(runCleanups);
 
+/** The envío placeApproved types: a transfer delivery order sends the cadet to collect it in cash. */
+const FEE = 1500_00;
 const eventsTo = async (orderId: number, to: (typeof s.orderEvents.$inferSelect)["toStatus"]) =>
   db().select().from(s.orderEvents).where(and(eq(s.orderEvents.orderId, orderId), eq(s.orderEvents.toStatus, to)));
 
@@ -57,7 +59,7 @@ test("delivery flow without reloading: prepare, ready, select three, assign to a
   await page.getByTestId("select-all").click();
   const bar = page.getByTestId("assign-bar");
   await expect(bar.getByTestId("assign-summary")).toContainText("3 pedidos");
-  await expect(bar.getByTestId("assign-cash")).toContainText(`Efectivo a cobrar ${formatARS(a.total + b.total)}`);
+  await expect(bar.getByTestId("assign-cash")).toContainText(`Efectivo a cobrar ${formatARS(a.total + b.total + FEE)}`);
   await expect(bar.getByTestId("assign-button")).toBeDisabled();
   await expect(bar.getByTestId("assign-hint")).toBeVisible();
   await expect(bar.getByTestId("assign-hint")).toHaveText("Elegí un cadete");
@@ -69,11 +71,11 @@ test("delivery flow without reloading: prepare, ready, select three, assign to a
   await expect(assign).toBeEnabled();
   await assign.click();
 
-  await expect(page.getByTestId("toast")).toContainText(`3 pedidos en camino con ${cadet.name} · Efectivo a rendir ${formatARS(a.total + b.total)}`);
+  await expect(page.getByTestId("toast")).toContainText(`3 pedidos en camino con ${cadet.name} · Efectivo a rendir ${formatARS(a.total + b.total + FEE)}`);
   await expect(page.getByTestId("assign-bar")).toHaveCount(0);
   const group = cadetGroup(page, cadet.id);
   await expect(group.getByTestId("route-count")).toHaveText("3 pedidos");
-  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(a.total + b.total));
+  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(a.total + b.total + FEE));
   await expect(page.getByTestId("lane-ready-delivery-empty")).toBeVisible();
   await expect(page).toHaveTitle("Despacho");
   await shot(page, "despacho-en-camino");
@@ -96,7 +98,7 @@ test("en camino actions: deliver (cash is settled by the same click), fail with 
   await assignInDb([a.id, b.id, c.id, d.id], c1.id);
   await openDespacho(page);
   const group = cadetGroup(page, c1.id);
-  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(a.total + b.total + d.total));
+  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(a.total + b.total + d.total + FEE)); // + the envío of the transfer order
   await expect(group.getByText("El efectivo se rinde solo al marcar Entregado.")).toBeVisible();
   await expect(group.getByTestId("render-link")).toHaveAttribute("href", `/delivery/rendicion?cadet=${c1.id}`);
 

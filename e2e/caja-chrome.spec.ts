@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import * as s from "../src/db/schema";
 import { noHorizontalOverflow } from "./helpers/checkout";
-import { countEventSources, failPrintJob, markJobsDone, openRetiro, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, recentRow, setStationSeen } from "./helpers/caja";
+import { countEventSources, failPrintJob, markJobsDone, openRetiro, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, recentRow, setStationSeen, typeDeliveryFee } from "./helpers/caja";
 import { db } from "./helpers/db";
 import { shot, shotViewport } from "./helpers/shots";
 import { authFile } from "./helpers/users";
@@ -182,6 +182,7 @@ async function boardChecks(
   await page.keyboard.press("Escape");
 
   // Recientes + failed alert: approve one order, fail its first print job.
+  await typeDeliveryFee(orderCard(page, o.longOne.number));
   await orderCard(page, o.longOne.number).getByTestId("approve").click();
   await expect(orderCard(page, o.longOne.number)).toHaveCount(0);
   const row = recentRow(page, o.longOne.number);
@@ -238,6 +239,7 @@ test.describe("cashier reprint of a delivery order", () => {
     await parkPendingOrders();
     const o = await placeDeliveryOrder({ paymentMethod: "cash" });
     await openRetiro(page);
+    await typeDeliveryFee(orderCard(page, o.number));
     await orderCard(page, o.number).getByTestId("approve").click();
     await expect(orderCard(page, o.number)).toHaveCount(0);
     const mostrar = page.getByRole("button", { name: "Mostrar" });
@@ -283,6 +285,7 @@ test.describe("reprint menu layout", () => {
       // A long name makes the header line wrap: the button drops to its own line.
       await db().update(s.orders).set({ customerName: "Maria de los Angeles Fernandez de Kirchner Gonzalez Pereyra" }).where(eq(s.orders.id, o.id));
       await openRetiro(page);
+      await typeDeliveryFee(orderCard(page, o.number));
       await orderCard(page, o.number).getByTestId("approve").click();
       await expect(orderCard(page, o.number)).toHaveCount(0);
       const mostrar = page.getByRole("button", { name: "Mostrar" });

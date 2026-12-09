@@ -3,9 +3,9 @@ import { and, eq, inArray } from "drizzle-orm";
 import * as s from "../src/db/schema";
 import { formatARS } from "../src/domain/money";
 import { freshStationToken, resetStationAgentState, settleStationJobs } from "./helpers/agent";
-import { eventsOf, openDelivery, openRetiro, orderById, orderCard, parkPendingOrders, printJobsOf, recentRow } from "./helpers/caja";
+import { eventsOf, openDelivery, openRetiro, orderById, orderCard, parkPendingOrders, printJobsOf, recentRow, typeDeliveryFee } from "./helpers/caja";
 import { choosePayment, fillCustomer, fillDelivery, submitButton, unique, uniquePhone } from "./helpers/checkout";
-import { currentSettings, db, findStation, findUser, ordersOf } from "./helpers/db";
+import { db, findStation, findUser, ordersOf } from "./helpers/db";
 import { cadetGroup, cleanBoard, dcard, ensureCadet, lane, placeReady, routeOrder, runCleanups, tag } from "./helpers/despacho";
 import { cleanupAgents, CUT_HEX, GS_V_0, INIT_HEX, latin1, launchAgent, printedFiles, readPrinted, staffContext, THANKS_TAIL_HEX } from "./helpers/journey";
 import { modifierDelta, priceOf } from "./helpers/pos";
@@ -46,12 +46,15 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
   const name = unique("Journey");
   const phone = uniquePhone();
   const address = "Av. Journey 742, 5C";
-  const settings = await currentSettings();
   const ranchita = await priceOf("Ranchita simple");
   const melt = await priceOf("Melt simple");
   const dips = await modifierDelta("+ Dips de cheddar");
   const sinCheddar = await modifierDelta("Sin cheddar");
-  const expectedTotal = 2 * ranchita + sinCheddar + dips + melt + settings.deliveryFee;
+  // The envío depends on the zone: the customer sees "a confirmar", the cashier types it ($ 500) when approving.
+  const productsTotal = 2 * ranchita + sinCheddar + dips + melt;
+  const FEE = 500_00;
+  const expectedTotal = productsTotal + FEE;
+  const EXTRA_FEE = 1500_00; // the envío placeApproved types for the two extra orders
 
   const dispatchCtx = await staffContext(browser, baseURL, "encargada");
   const dispatch = await dispatchCtx.newPage();
@@ -98,7 +101,8 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       await fillDelivery(page, { address, crossStreets: "Mitre y Sarmiento", notes: "Portón verde" });
       await fillCustomer(page, name, phone);
       await choosePayment(page, "transfer");
-      await expect(page.getByTestId("checkout-total")).toHaveText(formatARS(expectedTotal));
+      await expect(page.getByTestId("checkout-delivery-fee")).toHaveText("A confirmar según la zona");
+      await expect(page.getByTestId("checkout-total")).toHaveText(formatARS(productsTotal));
       await submitButton(page).click();
       await expect(page).toHaveURL(/\/pedido\/[0-9a-f]{32}(\?nuevo=1)?$/);
       trackingUrl = new URL(page.url()).pathname;
@@ -106,7 +110,7 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       const [order] = await ordersOf(name);
       orderId = order.id;
       orderNumber = order.number;
-      expect(order).toMatchObject({ channel: "web", fulfillment: "delivery", paymentMethod: "transfer", paymentStatus: "pending", status: "pendiente_aprobacion", total: expectedTotal });
+      expect(order).toMatchObject({ channel: "web", fulfillment: "delivery", paymentMethod: "transfer", paymentStatus: "pending", status: "pendiente_aprobacion", total: productsTotal, deliveryFee: 0, deliveryFeeSet: false });
     });
 
     await test.step("the tracking page says Recibido; its polling runs on a controlled clock", async () => {
@@ -124,10 +128,14 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       await expect(orderCard(dispatch, orderNumber)).toHaveCount(0);
       await expect(dispatch.getByTestId("tab-pending")).toHaveCount(0);
       await expect(card.getByTestId("customer")).toContainText(name);
-      await expect(card.getByTestId("order-total")).toHaveText(formatARS(expectedTotal));
+      await expect(card.getByTestId("order-total")).toHaveText(formatARS(productsTotal));
+      await expect(card.getByTestId("order-fee")).toHaveText("A confirmar según la zona");
       await expect(card.getByTestId("order-line")).toHaveCount(3);
       await expect(card.getByTestId("mod-chip")).toHaveText(["SIN CHEDDAR", "+ DIPS CHEDDAR"]);
       await card.getByRole("checkbox").check(); // "verifiqué la transferencia"
+      await expect(card.getByTestId("approve")).toBeDisabled(); // no envío yet
+      await expect(card.getByTestId("approve-hint")).toHaveText("Cargá el precio del envío para aprobar");
+      await typeDeliveryFee(card, "500");
       await card.getByTestId("approve").click();
       await expect(card).toHaveCount(0);
       await expect(dcard(dispatch, orderNumber)).toBeVisible(); // it reaches the delivery manager's En preparación by the live stream
@@ -163,7 +171,9 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       expect(d).toContain("Mitre y Sarmiento");
       expect(d).toContain("Port¢n verde"); // « Portón verde » in cp858
       expect(d).toContain("Pago: Transferencia (pagado)");
+      expect(d).toContain(`Env¡o: ${money(FEE)}`); // « Envío » in cp858
       expect(d).toContain(`TOTAL: ${money(expectedTotal)}`);
+      expect(d).toContain(`Cobrar env¡o en efectivo: ${money(FEE)}`); // the transfer covered the products
       expect(d).not.toContain("GRACIAS");
       expect(d).not.toContain("1) RANCHITA SIMPLE"); // no kitchen comanda layout
       // each unit with its modification right under it, customer-facing names
@@ -225,7 +235,8 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       for (const n of [orderNumber, extra[0].number, extra[1].number]) await dcard(dispatch, n).getByTestId("select-order").check();
       const bar = dispatch.getByTestId("assign-bar");
       await expect(bar.getByTestId("assign-summary")).toContainText("3 pedidos");
-      await expect(bar.getByTestId("assign-cash")).toContainText(`Efectivo a cobrar ${formatARS(extra[0].total + extra[1].total)}`);
+      // the two cash orders + the envío of the transfer one
+      await expect(bar.getByTestId("assign-cash")).toContainText(`Efectivo a cobrar ${formatARS(extra[0].total + extra[1].total + FEE)}`);
       await bar.getByTestId("cadet-select").selectOption(String(cadet.id));
       await bar.getByRole("button", { name: `Asignar a ${cadet.name}` }).click();
       await dispatch.getByTestId("tab-enroute").click();
@@ -248,7 +259,7 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
 
     const owed = extra[0].total + extra[1].total;
     await test.step("rendición: nothing is left to settle by hand; each cash order has its automatic settlement", async () => {
-      expect(owed).toBe(2 * (ranchita + sinCheddar + settings.deliveryFee)); // from the seed prices
+      expect(owed).toBe(2 * (ranchita + sinCheddar + EXTRA_FEE)); // from the seed prices
       await openDetail(dispatch, cadet.id);
       await expect(dispatch.getByTestId("owed-row")).toHaveCount(0);
       await expect(dispatch.getByTestId("owed-amount")).toHaveText(formatARS(0));
@@ -278,15 +289,16 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       const deliveryStation = await findStation(DELIVERY_STATION);
       expect(await db().select().from(s.printJobs).where(and(eq(s.printJobs.stationId, deliveryStation.id), inArray(s.printJobs.orderId, ids)))).toHaveLength(0);
 
-      // settlements: one automatic per cash order (the transfer one has none), exact, no shortage
+      // settlements: one automatic per order the cadet collected cash for (the transfer one: its envío), exact, no shortage
       const settlements = await settlementsOf(cadet.id);
-      expect(settlements).toHaveLength(2);
-      expect(settlements.reduce((sum, st) => sum + st.amount, 0)).toBe(owed);
+      expect(settlements).toHaveLength(3);
+      expect(settlements.reduce((sum, st) => sum + st.amount, 0)).toBe(owed + FEE);
       for (const st of settlements) {
         expect(st).toMatchObject({ receivedAmount: st.amount, settledBy: encargada.id, note: "Rendición automática al entregar" });
       }
       const lines = (await Promise.all(settlements.map((st) => settlementLines(st.id)))).flat();
-      expect(lines.map((l) => l.orderId).sort((a, b) => a - b)).toEqual(extra.map((e) => e.id).sort((a, b) => a - b));
+      expect(lines.map((l) => l.orderId).sort((a, b) => a - b)).toEqual(ids.slice().sort((a, b) => a - b));
+      expect(lines.find((l) => l.orderId === orderId)).toMatchObject({ amount: FEE });
 
       // the audit trail of the web order: complete, in order, by the right actors
       const events = await eventsOf(orderId);
@@ -297,8 +309,9 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
         ["en_preparacion", "listo_despacho"],
         ["listo_despacho", "en_camino"],
         ["en_camino", "entregado"],
+        ["entregado", "entregado"], // the automatic settlement of the envío collected in cash
       ]);
-      expect(events.map((e) => e.userId)).toEqual([null, cajera.id, encargada.id, encargada.id, encargada.id, encargada.id]);
+      expect(events.map((e) => e.userId)).toEqual([null, cajera.id, encargada.id, encargada.id, encargada.id, encargada.id, encargada.id]);
       for (let i = 1; i < events.length; i++) expect(events[i].at.getTime()).toBeGreaterThanOrEqual(events[i - 1].at.getTime());
     });
   } finally {

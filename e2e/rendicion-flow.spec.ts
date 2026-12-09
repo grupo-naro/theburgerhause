@@ -39,7 +39,7 @@ test("list: owed amount, count, en-route line, totals strip, 'Al día', inactive
   const ana = await newCadet(`Ana ${label}`);
   const delivered = [await deliveredFor(ana.id), await deliveredFor(ana.id), await deliveredFor(ana.id)];
   const route = await deliveredFor(ana.id, { delivered: false });
-  await deliveredFor(ana.id, { paymentMethod: "transfer" }); // transfer: never counted
+  await deliveredFor(ana.id, { paymentMethod: "transfer" }); // transfer: its envío was settled on delivery, never owed
   const beto = await newCadet(`Beto ${label}`);
   const zeta = await newCadet(`Zeta ${label}`);
   const zOrder = await deliveredFor(zeta.id);
@@ -51,7 +51,8 @@ test("list: owed amount, count, en-route line, totals strip, 'Al día', inactive
   await expect(card.getByTestId("cadet-owed-count")).toHaveText("3 pedidos en efectivo");
   await expect(card.getByTestId("cadet-inroute")).toContainText("1 en ruta");
   await expect(card.getByTestId("cadet-inroute")).toContainText(formatARS(route.total));
-  await expect(card.getByTestId("cadet-last")).toHaveText("Nunca");
+  await expect(card.getByTestId("cadet-last")).toHaveText(/^hoy \d/); // the envío of the transfer order, settled on delivery
+  await expect(cadetCard(page, zeta.id).getByTestId("cadet-last")).toHaveText("Nunca");
   await expect(cadetCard(page, beto.id).getByTestId("cadet-owed")).toContainText("Al día");
   await expect(cadetCard(page, zeta.id).getByTestId("inactive-tag")).toBeVisible();
   await expect(cadetCard(page, zeta.id).getByTestId("cadet-owed")).toHaveText(formatARS(zOrder.total));

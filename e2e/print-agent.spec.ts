@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { markJobsDone, openRetiro, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, recentRow } from "./helpers/caja";
+import { markJobsDone, openRetiro, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, recentRow, typeDeliveryFee } from "./helpers/caja";
 import { agentFetch, FakeAgent, freshStationToken, resetStationAgentState, settleStationJobs } from "./helpers/agent";
 import { findStation } from "./helpers/db";
 import { authFile } from "./helpers/users";
@@ -26,6 +26,7 @@ test.afterAll(async () => {
 
 async function approveFromUi(page: Page, number: number) {
   const card = orderCard(page, number);
+  await typeDeliveryFee(card);
   await card.getByTestId("approve").click();
   await expect(card).toHaveCount(0);
 }

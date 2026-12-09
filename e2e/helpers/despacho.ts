@@ -98,7 +98,9 @@ export async function placeApproved(o: Parameters<typeof placeCajaOrder>[0] = {}
     deliveryFee: 1500_00, // the envío the cashier types (ignored for takeaway)
   });
   if (!r.ok) throw new Error(`approve failed: ${r.message}`);
-  return fx;
+  // the total after approval: a delivery order now carries the envío the cashier typed
+  const [row] = await db().select({ total: s.orders.total }).from(s.orders).where(eq(s.orders.id, fx.id));
+  return { ...fx, total: row.total };
 }
 
 export async function readyInDb(orderId: number): Promise<void> {

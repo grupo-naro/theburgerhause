@@ -4,7 +4,7 @@ import * as s from "../src/db/schema";
 import { formatARS } from "../src/domain/money";
 import { formatPesosInput } from "../src/lib/rendicion/parse-pesos";
 import { resetStationAgentState, settleStationJobs } from "./helpers/agent";
-import { eventsOf, openDelivery, openRetiro, orderById, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, recentRow } from "./helpers/caja";
+import { eventsOf, openDelivery, openRetiro, orderById, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, recentRow, typeDeliveryFee } from "./helpers/caja";
 import { db } from "./helpers/db";
 import { cleanBoard, dcard, lane, runCleanups } from "./helpers/despacho";
 import { customerContext, staffContext } from "./helpers/journey";
@@ -49,6 +49,7 @@ test("J3 takeaway with cash collected at pickup, a rejection with a reason, and 
       await expect(orderCard(page, rejected.number)).toBeVisible(); // the pending delivery order is on the cashier's list too...
       await expect(orderCard(dispatch, rejected.number)).toHaveCount(0); // ...and NOT on the delivery manager's
       await expect(orderCard(dispatch, takeaway.number)).toHaveCount(0);
+      await typeDeliveryFee(card);
       await card.getByTestId("approve").click();
       await expect(card).toHaveCount(0);
       const row = await orderById(takeaway.id);

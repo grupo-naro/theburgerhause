@@ -7,7 +7,7 @@ import * as s from "../src/db/schema";
 import { startAgent, type AgentConfig, type AgentHandle } from "../packages/print-agent/src/index";
 import { createLogger } from "../packages/print-agent/src/logger";
 import { CaptureLog, FakeClock } from "../packages/print-agent/src/testing/support";
-import { openRetiro, orderCard, parkPendingOrders, placeRetiroOrder, printJobsOf, recentRow } from "./helpers/caja";
+import { openRetiro, orderCard, parkPendingOrders, placeRetiroOrder, printJobsOf, recentRow, typeDeliveryFee } from "./helpers/caja";
 import { freshStationToken, resetStationAgentState, settleStationJobs } from "./helpers/agent";
 import { db } from "./helpers/db";
 import { authFile } from "./helpers/users";
@@ -66,6 +66,7 @@ const CUT = "1b64041d564203";
 
 async function approveFromUi(page: Page, number: number) {
   const card = orderCard(page, number);
+  await typeDeliveryFee(card);
   await card.getByTestId("approve").click();
   await expect(card).toHaveCount(0);
 }

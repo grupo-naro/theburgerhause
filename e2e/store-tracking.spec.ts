@@ -68,12 +68,14 @@ test("checkout lands on the tracking page: number, welcome headline, grouped sum
   await expect(lines.nth(1)).toContainText(formatARS(2 * RANCHITA));
   await expect(lines.nth(2)).toContainText("1× Melt simple");
   await expect(page.getByTestId("order-subtotal")).toHaveText(formatARS(subtotal));
-  await expect(page.getByTestId("order-delivery-fee")).toHaveText(formatARS(settings.deliveryFee));
-  await expect(page.getByTestId("order-total")).toHaveText(formatARS(subtotal + settings.deliveryFee));
+  await expect(page.getByTestId("order-delivery-fee")).toHaveText("A confirmar según la zona");
+  await expect(page.getByTestId("order-total")).toHaveText(formatARS(subtotal));
   await expect(page.getByTestId("delivery-address")).toContainText("Av. Rivadavia 1234, 3B");
 
   // Payment block for a transfer: the account, with the copy affordance of checkout.
   await expect(page.getByTestId("transfer-details")).toBeVisible();
+  await expect(page.getByTestId("transfer-details")).toContainText(`Transferí ${formatARS(subtotal)}`); // the products only
+  await expect(page.getByTestId("fee-note")).toHaveText("El envío se paga en efectivo al repartidor.");
   await expect(page.getByTestId("bank-alias")).toHaveText(settings.bankAlias);
   await expect(page.getByTestId("bank-cbu")).toHaveText(settings.bankCbu);
   await page.getByTestId("bank-alias-copy").click();

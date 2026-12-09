@@ -46,7 +46,7 @@ test("cart page: steppers, undo, edit, remove and the empty state", async ({ pag
   const subtotal = page.getByTestId("cart-subtotal");
   await expect(names(page)).toHaveText(["Ranchita simple", "Melt simple", "Cuarto de libra simple"]);
   await expect(subtotal).toHaveText(formatARS(RANCHITA + MELT + DIPS + CUARTO));
-  await expect(page.getByText("El envío se calcula en el siguiente paso.")).toBeVisible();
+  await expect(page.getByText("El envío se confirma según la zona.")).toBeVisible();
   await expect(orderBar(page)).toHaveCount(0); // the page already shows the order
   await shot(page, "cart-three-groups-desktop");
 
