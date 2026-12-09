@@ -61,12 +61,12 @@ describe("listCadetBalances", () => {
     expect(Number.isNaN(Date.parse(by(cleared.id).lastSettlementAt!))).toBe(false);
   });
 
-  it("inRouteCash counts only en_camino cash orders still pending", async () => {
+  it("inRouteCash counts en_camino cash orders still pending and the envío of transfers", async () => {
     const c = await makeCadet("Ruta");
     const cash = await enRouteOrder(fx, c.id, { units: "two" });
     await enRouteOrder(fx, c.id, { paymentMethod: "transfer" });
     const [row] = await listCadetBalances(db());
-    expect(row).toMatchObject({ inRouteCount: 2, inRouteCash: await sumTotals([cash.id]), owed: 0 });
+    expect(row).toMatchObject({ inRouteCount: 2, inRouteCash: (await sumTotals([cash.id])) + 1500_00, owed: 0 });
   });
 
   it("lastSettlementAt is the most recent settlement", async () => {

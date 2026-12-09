@@ -5,6 +5,7 @@ import type { Fulfillment, OrderStatus } from "@/domain/order-status";
 import { storedUnitsSchema } from "./addons";
 import { hydrate, orderColumns, scopeFor, type PrintState, type SectorScope } from "./caja-queries";
 import { tandaSummary, type TandaCount } from "./tanda";
+import { cashToCollect } from "@/lib/despacho/cash";
 import type { TrackingGroup } from "./tracking-groups";
 
 /**
@@ -68,7 +69,7 @@ export type EnRouteGroup = {
   cadet: { id: number; name: string };
   /** Oldest assignment first. */
   orders: DispatchOrder[];
-  /** Centavos: sum of the totals of this group's cash orders still `pending` payment. */
+  /** Centavos the cadet collects for this group: cash orders still pending (total) + envíos of transfers (`cashDue`). */
   cashPending: number;
 };
 
@@ -242,9 +243,7 @@ export async function getDispatchBoard(db: Db, ctx: DispatchQueryContext = {}): 
         group: {
           cadet: { id: cadetId, name: cadet?.name ?? "Cadete" },
           orders: g.orders.map((x) => x.dto),
-          cashPending: g.orders
-            .filter((x) => x.dto.paymentMethod === "cash" && x.dto.paymentStatus === "pending")
-            .reduce((sum, x) => sum + x.dto.total, 0),
+          cashPending: cashToCollect(g.orders.map((x) => x.dto)),
         } satisfies EnRouteGroup,
       };
     })

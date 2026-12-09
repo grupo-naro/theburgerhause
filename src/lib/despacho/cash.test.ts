@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashDue, cashToCollect, needsCollection } from "./cash";
+import { cashDue, cashToCollect, feeCashLabel, needsCollection } from "./cash";
 
 const o = (paymentMethod: "cash" | "transfer", paymentStatus: "pending" | "paid", total: number, deliveryFee = 0) => ({
   fulfillment: "delivery" as "delivery" | "takeaway",
@@ -59,5 +59,16 @@ describe("needsCollection", () => {
     expect(needsCollection({ ...o("transfer", "paid", 1), fulfillment: "takeaway" })).toBe(false);
     expect(needsCollection({ ...o("cash", "pending", 1), fulfillment: "delivery" })).toBe(false);
     expect(needsCollection({ ...o("cash", "pending", 0), fulfillment: "takeaway" })).toBe(false); // nothing to charge
+  });
+});
+
+describe("feeCashLabel", () => {
+  it("a transfer delivery order with an envío: the cadet collects it in cash", () => {
+    expect(feeCashLabel(o("transfer", "paid", 900_000, 50_000))).toBe("Envío en efectivo $ 500");
+  });
+  it("nothing for cash orders (their total already says it), free envíos or takeaway", () => {
+    expect(feeCashLabel(o("cash", "pending", 900_000, 50_000))).toBeNull();
+    expect(feeCashLabel(o("transfer", "paid", 900_000, 0))).toBeNull();
+    expect(feeCashLabel({ ...o("transfer", "paid", 900_000, 0), fulfillment: "takeaway" })).toBeNull();
   });
 });

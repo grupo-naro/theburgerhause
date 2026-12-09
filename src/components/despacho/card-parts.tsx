@@ -3,6 +3,7 @@ import { TAG, TONE } from "@/components/caja/elapsed-badge";
 import { Chip } from "@/components/caja/chips";
 import { formatARS } from "@/domain/money";
 import { elapsedMs, formatElapsed } from "@/lib/caja/elapsed";
+import { feeCashLabel } from "@/lib/despacho/cash";
 import { originLabel } from "@/lib/despacho/origin";
 import { orderUrgency, type UrgencyLane } from "@/lib/despacho/urgency";
 import type { DispatchOrder } from "@/lib/orders/dispatch-queries";
@@ -49,8 +50,25 @@ export function urgencyAccent(order: DispatchOrder, lane: UrgencyLane, now: numb
   return u === "urgent" ? "border-l-state-error" : u === "warning" ? "border-l-state-pending" : "border-l-transparent";
 }
 
-/** "Efectivo pendiente" (amber: money to collect) / "Transferencia pagada" (green) etc. */
-export function PaymentBadge({ order }: { order: Pick<DispatchOrder, "paymentMethod" | "paymentStatus"> }) {
+/**
+ * "Efectivo pendiente" (amber: money to collect) / "Transferencia pagada" (green) etc. A transfer delivery order whose
+ * envío the cadet collects in cash adds an amber "Envío en efectivo $X" chip.
+ */
+export function PaymentBadge({ order }: { order: Pick<DispatchOrder, "paymentMethod" | "paymentStatus" | "fulfillment" | "total" | "deliveryFee"> }) {
+  const fee = feeCashLabel(order);
+  return (
+    <>
+      <PaymentChip order={order} />
+      {fee && (
+        <Chip data-testid="fee-cash-chip" className="bg-cheddar-400/50 text-ink ring-1 ring-cheddar-600/60">
+          {fee}
+        </Chip>
+      )}
+    </>
+  );
+}
+
+function PaymentChip({ order }: { order: Pick<DispatchOrder, "paymentMethod" | "paymentStatus"> }) {
   const cash = order.paymentMethod === "cash";
   const paid = order.paymentStatus === "paid";
   const label = `${cash ? "Efectivo" : "Transferencia"} ${paid ? "pagado" : "pendiente"}`.replace("Transferencia pagado", "Transferencia pagada");

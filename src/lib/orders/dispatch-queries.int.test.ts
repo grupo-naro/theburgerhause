@@ -92,7 +92,7 @@ describe("getDispatchBoard", () => {
     expect(JSON.parse(JSON.stringify(dto))).toEqual(dto);
   });
 
-  it("en route: grouped by cadet, oldest assignment first, cashPending = cash pending totals", async () => {
+  it("en route: grouped by cadet, oldest assignment first, cashPending = cash pending totals + envíos of transfers", async () => {
     const o1 = await preparingWebOrder(fx, { fulfillment: "delivery", paymentMethod: "cash" });
     const o2 = await preparingWebOrder(fx, { fulfillment: "delivery", paymentMethod: "transfer" });
     const o3 = await preparingWebOrder(fx, { fulfillment: "delivery", paymentMethod: "cash" });
@@ -112,7 +112,7 @@ describe("getDispatchBoard", () => {
     ]);
     const total = async (id: number) => (await db().select().from(s.orders).where(eq(s.orders.id, id)))[0].total;
     expect(b.enRoute[0].cashPending).toBe(await total(o3.id));
-    expect(b.enRoute[1].cashPending).toBe(await total(o1.id)); // o2 is a paid transfer
+    expect(b.enRoute[1].cashPending).toBe((await total(o1.id)) + 1500_00); // o2 is a paid transfer: only its envío
     expect(b.enRoute[1].orders.map((o) => o.id).sort()).toEqual([o1.id, o2.id].sort());
   });
 

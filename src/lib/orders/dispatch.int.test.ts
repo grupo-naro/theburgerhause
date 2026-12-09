@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { closeDb } from "@/db/client";
 import * as s from "@/db/schema";
 import { resetDb, testDb } from "@/db/test-utils";
@@ -89,9 +89,25 @@ describe("happy flows", () => {
     expect(await settleCadet(db(), { cadetId: cadet.id, expectedAmount: 1, userId: fx.userId })).toMatchObject({ ok: false, code: "NOTHING_TO_SETTLE" });
   });
 
-  it("a delivery transfer creates no settlement", async () => {
+  it("a delivery transfer settles only its envío, collected in cash by the cadet; the order stays paid", async () => {
+    const cadet = await makeCadet();
+    const o = await preparingWebOrder(fx, { fulfillment: "delivery", paymentMethod: "transfer" }); // envío $ 1.500
+    await ready(o.id);
+    await db().update(s.orders).set({ status: "en_camino", cadetId: cadet.id }).where(eq(s.orders.id, o.id));
+    expect(await deliver(o.id)).toMatchObject({ ok: true, data: { paymentStatus: "paid" } });
+    const [link] = await db().select().from(s.settlementOrders).where(eq(s.settlementOrders.orderId, o.id));
+    expect(link).toMatchObject({ amount: 1500_00 });
+    const [settlement] = await db().select().from(s.settlements).where(eq(s.settlements.id, link.settlementId));
+    expect(settlement).toMatchObject({ cadetId: cadet.id, amount: 1500_00, receivedAmount: 1500_00, note: AUTO_SETTLEMENT_NOTE });
+    expect((await orderEventsOf(o.id)).map((e) => e.note)).toContain(`Rendición #${settlement.id}`);
+    const { listCadetBalances } = await import("@/lib/settlements/queries");
+    expect((await listCadetBalances(db())).find((c) => c.cadetId === cadet.id)).toMatchObject({ owed: 0, owedOrderCount: 0 });
+  });
+
+  it("a delivery transfer with a free envío creates no settlement", async () => {
     const cadet = await makeCadet();
     const o = await preparingWebOrder(fx, { fulfillment: "delivery", paymentMethod: "transfer" });
+    await db().update(s.orders).set({ deliveryFee: 0, total: sql`${s.orders.subtotal}` }).where(eq(s.orders.id, o.id));
     await ready(o.id);
     await db().update(s.orders).set({ status: "en_camino", cadetId: cadet.id }).where(eq(s.orders.id, o.id));
     expect(await deliver(o.id)).toMatchObject({ ok: true });

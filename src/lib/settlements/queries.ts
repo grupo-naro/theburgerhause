@@ -94,6 +94,9 @@ export async function listCadetBalances(db: Db): Promise<CadetBalance[]> {
   const owedFilter = sql`${s.orders.status} = 'entregado' and ${s.orders.paymentMethod} = 'cash' and ${s.orders.paymentStatus} = 'pending'`;
   const routeFilter = sql`${s.orders.status} = 'en_camino'`;
   const owedCount = sql<number>`count(*) filter (where ${owedFilter})::int`;
+  // SQL twin of `cashDue` (src/domain/cash-due.ts): a cash order still pending -> its total; a transfer delivery
+  // order -> its envío (collected in cash by the cadet).
+  const cashDueSql = sql`case when ${s.orders.paymentMethod} = 'cash' and ${s.orders.paymentStatus} = 'pending' then ${s.orders.total} when ${s.orders.paymentMethod} = 'transfer' and ${s.orders.fulfillment} = 'delivery' then ${s.orders.deliveryFee} else 0 end`;
   const rows = await db
     .select({
       cadetId: s.cadets.id,
@@ -103,7 +106,7 @@ export async function listCadetBalances(db: Db): Promise<CadetBalance[]> {
       owed: sql<string>`coalesce(sum(${s.orders.total}) filter (where ${owedFilter}), 0)::bigint`,
       owedOrderCount: owedCount,
       inRouteCount: sql<number>`count(*) filter (where ${routeFilter})::int`,
-      inRouteCash: sql<string>`coalesce(sum(${s.orders.total}) filter (where ${routeFilter} and ${s.orders.paymentMethod} = 'cash' and ${s.orders.paymentStatus} = 'pending'), 0)::bigint`,
+      inRouteCash: sql<string>`coalesce(sum(${cashDueSql}) filter (where ${routeFilter}), 0)::bigint`,
       shortageTotal: sql<string>`(select coalesce(sum("settlements"."amount" - "settlements"."received_amount"), 0)::bigint from "settlements" where "settlements"."cadet_id" = ${s.cadets.id})`,
       lastSettlementAt: sql<Date | null>`(select max("settlements"."created_at") from "settlements" where "settlements"."cadet_id" = ${s.cadets.id})`,
     })

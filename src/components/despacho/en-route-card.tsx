@@ -80,7 +80,7 @@ function RouteOrder({ order, now, canControl }: { order: DispatchOrder; now: num
 export function EnRouteCard({ group, phone, now, caps }: { group: EnRouteGroup; phone: string | null; now: number; caps: Capabilities }) {
   const { cadet, orders, cashPending } = group;
   const oldest = orders.reduce((a, b) => (Date.parse(b.statusSince) < Date.parse(a.statusSince) ? b : a), orders[0]);
-  const hasCash = orders.some((o) => o.paymentMethod === "cash" && o.paymentStatus === "pending");
+  const hasCash = cashPending > 0;
   return (
     <section
       data-testid="cadet-group"
