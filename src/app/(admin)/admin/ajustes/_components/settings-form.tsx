@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
 import type { ActionState } from "@/lib/menu/action-state";
+import { DEFAULT_CLOSED_MESSAGE } from "@/lib/settings/closed-message";
 import { saveSettingsAction } from "../actions";
 
 export type SettingsFormValues = {
@@ -20,6 +21,7 @@ export type SettingsFormValues = {
   businessDayCutoff: string;
   basePrepMinutes: number;
   deliveryTravelMinutes: number;
+  closedMessage: string;
 };
 
 export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
@@ -107,6 +109,14 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
           />
           Recibiendo pedidos online
         </label>
+        <Field
+          label="Mensaje cuando los pedidos están pausados"
+          htmlFor="closedMessage"
+          hint={`Lo ve el cliente en la tienda mientras los pedidos están pausados. Si lo dejás vacío se usa: "${DEFAULT_CLOSED_MESSAGE}"`}
+          error={fe.closedMessage}
+        >
+          <Textarea id="closedMessage" name="closedMessage" rows={2} maxLength={300} defaultValue={pick("closedMessage")} hasHint error={fe.closedMessage} />
+        </Field>
       </Card>
 
       <div>

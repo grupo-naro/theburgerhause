@@ -13,6 +13,7 @@ const base = {
   businessDayCutoff: "06:00",
   basePrepMinutes: 25,
   deliveryTravelMinutes: 15,
+  closedMessage: "",
 };
 
 describe("minutes", () => {
@@ -54,6 +55,8 @@ describe("settingsInputSchema", () => {
     expect(settingsInputSchema.safeParse({ ...base, storeName: "x".repeat(81) }).success).toBe(false);
     expect(settingsInputSchema.safeParse({ ...base, storeAddress: "x".repeat(201) }).success).toBe(false);
     expect(settingsInputSchema.safeParse({ ...base, openingHoursText: "x".repeat(501) }).success).toBe(false);
+    expect(settingsInputSchema.safeParse({ ...base, closedMessage: "x".repeat(300) }).success).toBe(true);
+    expect(settingsInputSchema.safeParse({ ...base, closedMessage: "x".repeat(301) }).success).toBe(false);
   });
   it("phones allow digits, spaces, + - ( ) only", () => {
     expect(settingsInputSchema.safeParse({ ...base, storePhone: "+54 (11) 5555-1234", whatsapp: "5491155551234" }).success).toBe(

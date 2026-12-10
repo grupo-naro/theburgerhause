@@ -34,6 +34,7 @@ export async function saveSettings(db: Conn, input: unknown): Promise<Result<nul
     businessDayCutoff: v.businessDayCutoff,
     basePrepMinutes: v.basePrepMinutes,
     deliveryTravelMinutes: v.deliveryTravelMinutes,
+    closedMessage: v.closedMessage,
   };
   try {
     await asDb(db).transaction((tx) =>

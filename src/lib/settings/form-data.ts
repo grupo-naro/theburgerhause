@@ -18,6 +18,7 @@ export function settingsFromForm(fd: FormData) {
     bankCbu: text(fd, "bankCbu"),
     acceptingOrders: fd.has("acceptingOrders"),
     openingHoursText: text(fd, "openingHoursText"),
+    closedMessage: text(fd, "closedMessage"),
     businessDayCutoff: text(fd, "businessDayCutoff"),
     basePrepMinutes: num(fd, "basePrepMinutes"),
     deliveryTravelMinutes: num(fd, "deliveryTravelMinutes"),

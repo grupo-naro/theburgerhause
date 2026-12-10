@@ -92,7 +92,7 @@ export function OutOfStockBanner({ message }: { message: string }) {
 }
 
 /** Store paused: the form stays usable to read, but the submit button is disabled. */
-export function ClosedInline({ hours }: { hours: string }) {
+export function ClosedInline({ hours, message }: { hours: string; message: string }) {
   return (
     <div
       role="status"
@@ -101,8 +101,8 @@ export function ClosedInline({ hours }: { hours: string }) {
     >
       <InfoIcon className="mt-0.5 size-5 shrink-0" />
       <p className="text-sm leading-snug">
-        <strong className="font-bold">Ahora no podemos tomar tu pedido.</strong> Tu selección queda guardada: volvé a
-        intentarlo cuando abramos.
+        <strong className="block whitespace-pre-line font-bold">{message}</strong>
+        <span className="mt-0.5 block">Tu selección queda guardada: volvé a intentarlo cuando abramos.</span>
         {hours && <span className="mt-0.5 block whitespace-pre-line">{hours}</span>}
       </p>
     </div>

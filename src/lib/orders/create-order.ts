@@ -5,7 +5,7 @@ import * as s from "@/db/schema";
 import { orderTotals } from "@/domain/pricing";
 import { ORDERS_CHANNEL } from "@/lib/events/channels";
 import { notifyInTx } from "@/lib/events/notify";
-import { getAcceptingOrders, getBusinessDayCutoff } from "@/lib/settings";
+import { DEFAULT_CLOSED_MESSAGE, getAcceptingOrders, getBusinessDayCutoff, getClosedMessage } from "@/lib/settings";
 import { outOfStockMessage, OutOfStockRollback, reserveStockForOrder } from "@/lib/stock/sales";
 import { createOrderSchema, fieldErrorsOf, type CreateOrderInput } from "./schemas";
 import { defaultToken, insertOrderItems, loadCatalog, pgError } from "./order-rows";
@@ -41,7 +41,7 @@ export type CreateOrderResult = { ok: true; data: CreateOrderData } | CreateOrde
 export type CreateOrderContext = { now?: Date; newToken?: () => string };
 
 export const MESSAGES = {
-  STORE_CLOSED: "Por el momento no estamos tomando pedidos",
+  STORE_CLOSED: DEFAULT_CLOSED_MESSAGE,
   VALIDATION: "Revisá los datos del pedido",
   UNITS_INVALID: "Algunos productos ya no están disponibles",
   HONEYPOT: "Recargá la página y probá de nuevo.",
@@ -97,7 +97,8 @@ async function place(
   const existing = await findByKey(tx, input.idempotencyKey);
   if (existing) return { ok: true, data: existing };
 
-  if (!(await getAcceptingOrders(tx))) return fail("STORE_CLOSED");
+  // The refusal carries the message the admin wrote in Ajustes (the same one the storefront shows).
+  if (!(await getAcceptingOrders(tx))) return fail("STORE_CLOSED", { message: await getClosedMessage(tx) });
 
   const productIds = [...new Set(input.units.map((u) => u.productId))];
   const catalog = await loadCatalog(tx, productIds);

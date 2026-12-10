@@ -21,7 +21,8 @@ export default async function AdminSettingsPage() {
         <div className="flex flex-col gap-1">
           <h2 className="font-display text-xl font-extrabold">Pedidos online</h2>
           <p className="text-sm text-ink-muted">
-            Si los pausás, la tienda muestra el cartel de local cerrado y no se pueden crear pedidos nuevos.
+            Si los pausás, la tienda muestra el cartel de local cerrado (con el mensaje que elijas más abajo) y no se pueden
+            crear pedidos nuevos.
           </p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-3">
@@ -52,6 +53,7 @@ export default async function AdminSettingsPage() {
           businessDayCutoff: settings.businessDayCutoff,
           basePrepMinutes: settings.basePrepMinutes,
           deliveryTravelMinutes: settings.deliveryTravelMinutes,
+          closedMessage: settings.closedMessage,
         }}
       />
       <AnalyticsPinForm hasPin={hasPin} />

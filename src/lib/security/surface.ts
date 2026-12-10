@@ -140,7 +140,7 @@ export const SURFACE: Record<string, Entry> = {
   },
   ["action:src/app/(public)/actions.ts#checkOrdersOpen"]: {
     access: "public",
-    note: "Reads one boolean (store open). Same cost as a health check; the Nginx volume cap applies.",
+    note: "Reads one boolean (store open) and, when closed, the public closed message. Same cost as a health check; the Nginx volume cap applies.",
     tests: ["src/app/(public)/actions.int.test.ts"],
   },
   ["action:src/app/(public)/checkout/actions.ts#createOrderAction"]: {

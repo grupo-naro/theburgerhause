@@ -10,8 +10,8 @@ import { useReportOrdersClosed } from "./store-status";
  * header/category-bar offsets and the scrollspy line never depend on it.
  * (Task 4.2: the bottom order bar must be laid out together with this notice.)
  */
-export function ClosedNotice({ hours }: { hours: string }) {
-  useReportOrdersClosed();
+export function ClosedNotice({ hours, message }: { hours: string; message: string }) {
+  useReportOrdersClosed(message);
   // The checkout page shows its own (inline) notice next to the disabled button.
   if (usePathname() === "/checkout") return null;
   return (
@@ -24,7 +24,7 @@ export function ClosedNotice({ hours }: { hours: string }) {
       <div className="pointer-events-auto flex items-start gap-3 rounded-2xl bg-cheddar-400 px-4 py-3 text-ink shadow-[0_8px_24px_rgba(11,31,58,0.25)]">
         <InfoIcon className="mt-0.5 size-5 shrink-0" />
         <p className="text-sm leading-snug">
-          <strong className="font-bold">Por el momento no estamos tomando pedidos.</strong>
+          <strong className="whitespace-pre-line font-bold">{message}</strong>
           {hours && <span className="mt-0.5 block whitespace-pre-line">{hours}</span>}
         </p>
       </div>

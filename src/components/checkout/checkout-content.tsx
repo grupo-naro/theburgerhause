@@ -13,6 +13,7 @@ import { PaymentSection } from "./payment-section";
 import { SummaryPanel } from "./summary-panel";
 import { useCheckout } from "./use-checkout";
 import { useMenuIndex } from "@/components/menu/menu-provider";
+import { useClosedMessage } from "@/components/menu/store-status";
 
 const FORM_ID = "checkout-form";
 
@@ -21,6 +22,7 @@ export function CheckoutContent({ info }: { info: CheckoutInfo }) {
   const c = useCheckout();
   const index = useMenuIndex();
   const router = useRouter();
+  const closedMessage = useClosedMessage();
   const { cart } = c;
   const empty = cart.ready && cart.count === 0;
   const bannerRef = useRef<HTMLDivElement>(null);
@@ -66,7 +68,7 @@ export function CheckoutContent({ info }: { info: CheckoutInfo }) {
                 }}
                 className="space-y-4"
               >
-                {!c.ordersOpen && <ClosedInline hours={info.openingHoursText} />}
+                {!c.ordersOpen && <ClosedInline hours={info.openingHoursText} message={closedMessage} />}
                 <ErrorSummary errors={c.errors} other={c.other} />
                 <FormMessage>{c.serverMessage}</FormMessage>
                 <FulfillmentSection form={c.form} errors={c.errors} info={info} onChange={c.update} />

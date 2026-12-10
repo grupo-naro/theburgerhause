@@ -5,7 +5,7 @@ import { checkOrdersOpen } from "@/app/(public)/actions";
 import { useCart } from "@/components/cart/cart-provider";
 import { CloseIcon } from "@/components/menu/icons";
 import { useMenuIndex } from "@/components/menu/menu-provider";
-import { useOrdersOpen } from "@/components/menu/store-status";
+import { useClosedMessage, useOrdersOpen } from "@/components/menu/store-status";
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
 import { useToast } from "@/components/ui/toast";
 import type { PublicProduct } from "@/lib/menu/public";
@@ -63,6 +63,9 @@ function SheetBody({
   const optimisticOpen = useOrdersOpen();
   const [state, setState] = useState<SheetState>(() => initSheet(product, { editGroup }));
   const [serverOpen, setServerOpen] = useState<boolean | null>(null);
+  // A sheet opened while the store was open learns the closed message from the server check.
+  const [serverClosedMessage, setServerClosedMessage] = useState<string | null>(null);
+  const storeClosedMessage = useClosedMessage();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -112,7 +115,9 @@ function SheetBody({
     try {
       let open: boolean;
       try {
-        open = (await checkOrdersOpen()).open;
+        const check = await checkOrdersOpen();
+        open = check.open;
+        if (!check.open) setServerClosedMessage(check.message);
       } catch {
         setMessage("No pudimos verificar si estamos tomando pedidos. Probá de nuevo en un momento.");
         return;
@@ -208,7 +213,7 @@ function SheetBody({
             </div>
           </div>
         </div>
-        <SheetFooter total={total} mode={state.mode} closed={closed} busy={busy} message={message} onSubmit={submit} />
+        <SheetFooter total={total} mode={state.mode} closed={closed} closedMessage={serverClosedMessage ?? storeClosedMessage} busy={busy} message={message} onSubmit={submit} />
       </div>
     </dialog>
   );

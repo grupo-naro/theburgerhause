@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { closeDb } from "@/db/client";
 import * as s from "@/db/schema";
 import { resetDb, testDb } from "@/db/test-utils";
-import { DEFAULT_SETTINGS, getAcceptingOrders, getSettings } from "./index";
+import { DEFAULT_CLOSED_MESSAGE, DEFAULT_SETTINGS, getAcceptingOrders, getClosedMessage, getSettings } from "./index";
 import { saveSettings, setAcceptingOrders } from "./admin";
 
 const db = () => testDb();
@@ -19,6 +19,7 @@ const input = (over: Record<string, unknown> = {}) => ({
   businessDayCutoff: "06:00",
   basePrepMinutes: 30,
   deliveryTravelMinutes: 20,
+  closedMessage: "Hoy no abrimos. ¡Te esperamos mañana!",
   ...over,
 });
 
@@ -29,6 +30,7 @@ describe("getSettings", () => {
   it("returns the defaults on an empty table", async () => {
     expect(await getSettings(db())).toEqual(DEFAULT_SETTINGS);
     expect(await getAcceptingOrders(db())).toBe(true);
+    expect(await getClosedMessage(db())).toBe(DEFAULT_CLOSED_MESSAGE);
   });
   it("tolerates garbage jsonb in the table", async () => {
     await db()
@@ -60,8 +62,16 @@ describe("saveSettings", () => {
       businessDayCutoff: "06:00",
       basePrepMinutes: 30,
       deliveryTravelMinutes: 20,
+      closedMessage: "Hoy no abrimos. ¡Te esperamos mañana!",
     });
     expect(await db().select().from(s.settings).where(eq(s.settings.key, "delivery_fee"))).toHaveLength(0);
+  });
+  it("the closed message is read back uncached; saving it blank brings back the default", async () => {
+    await saveSettings(db(), input());
+    expect(await getClosedMessage(db())).toBe("Hoy no abrimos. ¡Te esperamos mañana!");
+    await saveSettings(db(), input({ closedMessage: "   " }));
+    expect(await getClosedMessage(db())).toBe(DEFAULT_CLOSED_MESSAGE);
+    expect((await getSettings(db())).closedMessage).toBe(DEFAULT_CLOSED_MESSAGE);
   });
   it("leaves an old stored delivery_fee untouched (ignored, kept for a rollback)", async () => {
     await db().insert(s.settings).values({ key: "delivery_fee", value: 150000 });
@@ -74,7 +84,7 @@ describe("saveSettings", () => {
     await saveSettings(db(), input({ acceptingOrders: false, bankAlias: "" }));
     const got = await getSettings(db());
     expect(got).toMatchObject({ acceptingOrders: false, bankAlias: "" });
-    expect(await db().select().from(s.settings)).toHaveLength(11);
+    expect(await db().select().from(s.settings)).toHaveLength(12);
   });
   it("rejects an invalid CBU / alias with field errors and writes nothing", async () => {
     const r = await saveSettings(db(), input({ bankCbu: "123", bankAlias: "no valido" }));

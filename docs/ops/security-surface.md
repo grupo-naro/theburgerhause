@@ -77,7 +77,7 @@ Staff actions on orders additionally apply the sector rule server side (a cashie
 | `src/app/(staff)/estacion/actions.ts#selectStation` | staff | cajera, encargada_delivery, admin, encargado | Bind the session to a station of the role's kind (guard: requireSessionOrRedirect). | `src/app/(staff)/estacion/actions.int.test.ts`<br>`src/lib/security/authz.test.ts` |
 | `src/app/(staff)/login/actions.ts#login` | public | - | Credentials in the form. zod caps (user 64, password 256), limiter 5 attempts/15 min per ip+user and 20 per ip, dummy scrypt for unknown users, new session token on every login. | `src/app/(staff)/login/actions.int.test.ts`<br>`src/lib/auth/login.int.test.ts` |
 | `src/app/(staff)/logout/actions.ts#logout` | public | - | No credential needed: revokes the caller's own session row (if any) and clears the cookie. Cannot touch anyone else's session. | `src/app/(staff)/logout/actions.int.test.ts` |
-| `src/app/(public)/actions.ts#checkOrdersOpen` | public | - | Reads one boolean (store open). Same cost as a health check; the Nginx volume cap applies. | `src/app/(public)/actions.int.test.ts` |
+| `src/app/(public)/actions.ts#checkOrdersOpen` | public | - | Reads one boolean (store open) and, when closed, the public closed message. Same cost as a health check; the Nginx volume cap applies. | `src/app/(public)/actions.int.test.ts` |
 | `src/app/(public)/checkout/actions.ts#createOrderAction` | public | - | Order creation: per-IP attempt limiter first, creation quota per ip+whatsapp, honeypot (bh_ref), idempotency key, max 100 units, zod caps on every text field, closed-store check. | `src/app/(public)/checkout/actions.int.test.ts`<br>`src/lib/orders/schemas.test.ts` |
 
 ## Route Handlers

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { settingValue } from "./helpers/db";
+import { gotoCheckout } from "./helpers/checkout";
+import { findProduct, setAcceptingOrders, settingValue } from "./helpers/db";
+import { openSheet, seedCart } from "./helpers/store";
 import { shot } from "./helpers/shots";
 import { authFile } from "./helpers/users";
 
@@ -55,6 +57,56 @@ test("the quick toggle pauses and resumes orders, and the form follows it", asyn
   await page.getByRole("button", { name: "Reanudar pedidos" }).click();
   await expect(page.getByText("Recibiendo pedidos", { exact: true })).toBeVisible();
   expect(await settingValue("accepting_orders")).toBe(true);
+});
+
+test("the message shown while orders are paused is edited in Ajustes and reaches every closed notice", async ({ page }) => {
+  const MSG = "Hoy cerramos por inventario. ¡Volvemos mañana a las 20!";
+  const DEFAULT = "Por el momento no estamos tomando pedidos.";
+  const field = page.getByLabel("Mensaje cuando los pedidos están pausados");
+  // Typing can race hydration (the selection is lost and a keystroke lands elsewhere): retry until the value sticks.
+  const type = (value: string) =>
+    expect(async () => {
+      await field.fill(value);
+      await expect(field).toHaveValue(value, { timeout: 500 });
+    }).toPass();
+  await page.goto("/admin/ajustes");
+  await expect(field).toHaveValue(DEFAULT);
+  try {
+    await type(MSG);
+    await page.getByRole("button", { name: "Guardar ajustes" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Ajustes guardados" })).toBeVisible();
+    expect(await settingValue("closed_message")).toBe(MSG);
+    await page.getByRole("button", { name: "Pausar pedidos" }).click();
+    await expect(page.getByText("Pedidos pausados", { exact: true })).toBeVisible();
+
+    const ranchita = await findProduct("Ranchita simple");
+    await seedCart(page, [{ productId: ranchita.id }]);
+    const banner = page.getByTestId("closed-banner");
+    await expect(banner).toContainText(MSG);
+    await expect(banner).not.toContainText(DEFAULT);
+
+    const sheet = await openSheet(page, "Ranchita simple");
+    await expect(sheet.getByTestId("sheet-message")).toHaveText(MSG);
+    await sheet.getByRole("button", { name: "Cerrar" }).click();
+
+    await page.goto("/carrito");
+    await expect(page.getByTestId("cart-continue")).toBeDisabled();
+    await expect(page.getByTestId("cart-view").getByText(MSG, { exact: true })).toBeVisible();
+    await expect(page.getByTestId("closed-banner")).toContainText(MSG);
+
+    await gotoCheckout(page);
+    await expect(page.getByTestId("checkout-closed")).toContainText(MSG);
+  } finally {
+    await setAcceptingOrders(true);
+    // Blank brings back the default (saved through the form so the cached store info is refreshed too).
+    await page.goto("/admin/ajustes");
+    await expect(page.getByLabel("Recibiendo pedidos online")).toBeChecked();
+    await type("");
+    await page.getByRole("button", { name: "Guardar ajustes" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Ajustes guardados" })).toBeVisible();
+  }
+  await page.reload();
+  await expect(field).toHaveValue(DEFAULT);
 });
 
 test("invalid CBU and alias show inline errors and keep what was typed", async ({ page }) => {

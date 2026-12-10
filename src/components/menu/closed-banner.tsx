@@ -12,6 +12,6 @@ export async function ClosedBanner() {
   await connection();
   const open = await getAcceptingOrders(getDb());
   if (open) return null;
-  const { openingHoursText } = await getPublicStoreInfo();
-  return <ClosedNotice hours={openingHoursText} />;
+  const { openingHoursText, closedMessage } = await getPublicStoreInfo();
+  return <ClosedNotice hours={openingHoursText} message={closedMessage} />;
 }

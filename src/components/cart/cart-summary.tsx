@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { MouseEventHandler } from "react";
+import { useClosedMessage } from "@/components/menu/store-status";
 import { formatARS } from "@/domain/money";
 import { ContinueShopping } from "./continue-shopping";
 
@@ -19,6 +20,7 @@ const cta =
 
 /** Subtotal, the shipping note and the way forward. The total is announced politely as it changes. */
 export function CartSummary({ subtotal, count, canContinue, closed, onContinue }: Props) {
+  const closedMessage = useClosedMessage();
   return (
     <aside
       aria-label="Resumen del pedido"
@@ -55,8 +57,8 @@ export function CartSummary({ subtotal, count, canContinue, closed, onContinue }
             >
               Continuar con el pedido
             </button>
-            <p className="mt-2 text-center text-sm text-ink-muted">
-              {closed ? "Por el momento no estamos tomando pedidos." : "Agregá algo de la carta para continuar."}
+            <p className="mt-2 whitespace-pre-line text-center text-sm text-ink-muted">
+              {closed ? closedMessage : "Agregá algo de la carta para continuar."}
             </p>
           </>
         )}

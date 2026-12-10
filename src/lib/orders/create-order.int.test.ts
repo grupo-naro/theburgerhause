@@ -306,8 +306,17 @@ describe("createOrder: closed store", () => {
   it("STORE_CLOSED when accepting_orders is false, no rows", async () => {
     await setSetting("accepting_orders", false);
     const r = await createOrder(db(), input(fx), {});
-    expect(r).toEqual({ ok: false, code: "STORE_CLOSED", message: "Por el momento no estamos tomando pedidos" });
+    expect(r).toEqual({ ok: false, code: "STORE_CLOSED", message: "Por el momento no estamos tomando pedidos." });
     expect(await counts()).toEqual(EMPTY);
+  });
+  it("STORE_CLOSED answers with the message the admin wrote in Ajustes", async () => {
+    await setSetting("accepting_orders", false);
+    await setSetting("closed_message", "Hoy cerramos por inventario.");
+    expect(await createOrder(db(), input(fx), {})).toEqual({
+      ok: false,
+      code: "STORE_CLOSED",
+      message: "Hoy cerramos por inventario.",
+    });
   });
   it("a retry of an ALREADY CREATED order still answers with it after the store closes", async () => {
     const first = await createOrder(db(), input(fx), {});

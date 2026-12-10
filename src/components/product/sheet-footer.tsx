@@ -4,6 +4,8 @@ type Props = {
   total: number;
   mode: "add" | "edit";
   closed: boolean;
+  /** Shown while `closed` (the admin's text from Ajustes). */
+  closedMessage: string;
   busy: boolean;
   /** Error / closed message shown above the button. */
   message: string | null;
@@ -11,7 +13,7 @@ type Props = {
 };
 
 /** Sticky footer: message + the cheddar CTA with the live total (announced politely). */
-export function SheetFooter({ total, mode, closed, busy, message, onSubmit }: Props) {
+export function SheetFooter({ total, mode, closed, closedMessage, busy, message, onSubmit }: Props) {
   const price = formatARS(total);
   const label = mode === "edit" ? "Guardar cambios" : "Agregar al pedido";
   return (
@@ -20,9 +22,9 @@ export function SheetFooter({ total, mode, closed, busy, message, onSubmit }: Pr
         <p
           role="alert"
           data-testid="sheet-message"
-          className="mb-2 rounded-xl bg-cheddar-400/25 px-3 py-2 text-sm font-medium leading-snug text-ink"
+          className="mb-2 whitespace-pre-line rounded-xl bg-cheddar-400/25 px-3 py-2 text-sm font-medium leading-snug text-ink"
         >
-          {closed ? "Por el momento no estamos tomando pedidos." : message}
+          {closed ? closedMessage : message}
         </p>
       )}
       <button

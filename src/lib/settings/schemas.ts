@@ -24,6 +24,8 @@ export const settingsInputSchema = z.object({
     .regex(/^(\d{22})?$/, "El CBU/CVU tiene 22 dígitos, sin espacios"),
   acceptingOrders: z.boolean(),
   openingHoursText: text(500),
+  /** Blank = the default message. */
+  closedMessage: text(300),
   businessDayCutoff: z
     .string()
     .trim()

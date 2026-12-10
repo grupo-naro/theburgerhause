@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, parseSettings } from "./index";
+import { DEFAULT_CLOSED_MESSAGE, DEFAULT_SETTINGS, parseSettings } from "./index";
 
 describe("parseSettings", () => {
   it("returns the documented defaults for an empty table", () => {
@@ -17,6 +17,7 @@ describe("parseSettings", () => {
       businessDayCutoff: "06:00",
       basePrepMinutes: 25,
       deliveryTravelMinutes: 15,
+      closedMessage: "Por el momento no estamos tomando pedidos.",
     });
   });
   it("reads known keys and merges the rest with defaults", () => {
@@ -58,6 +59,14 @@ describe("parseSettings", () => {
     expect(parseSettings([{ key: "base_prep_minutes", value: 4 }]).basePrepMinutes).toBe(25);
     expect(parseSettings([{ key: "delivery_travel_minutes", value: 121 }]).deliveryTravelMinutes).toBe(15);
     expect(parseSettings([{ key: "delivery_travel_minutes", value: 0 }]).deliveryTravelMinutes).toBe(0);
+  });
+  it("reads the closed message; a blank or garbage one falls back to the default", () => {
+    expect(parseSettings([{ key: "closed_message", value: "Hoy cerramos por inventario." }]).closedMessage).toBe(
+      "Hoy cerramos por inventario.",
+    );
+    for (const v of ["", "   ", 42, null]) {
+      expect(parseSettings([{ key: "closed_message", value: v }]).closedMessage).toBe(DEFAULT_CLOSED_MESSAGE);
+    }
   });
   it("ignores unknown keys", () => {
     expect(parseSettings([{ key: "something_else", value: "x" }])).toEqual(DEFAULT_SETTINGS);
