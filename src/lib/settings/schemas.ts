@@ -8,6 +8,19 @@ const phone = z
 
 const text = (max: number) => z.string().trim().max(max, `Máximo ${max} caracteres`);
 
+/** A pasted "@user" or profile link becomes the bare user. */
+const instagram = z
+  .string()
+  .max(200, "Máximo 30 caracteres")
+  .transform((v) =>
+    v
+      .trim()
+      .replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, "")
+      .replace(/^@/, "")
+      .replace(/\/$/, ""),
+  )
+  .pipe(z.string().regex(/^[A-Za-z0-9._]{0,30}$/, "Solo letras, números, punto y guion bajo (máximo 30)"));
+
 export const settingsInputSchema = z.object({
   storeName: z.string().trim().min(1, "Ingresá el nombre del local").max(80, "Máximo 80 caracteres"),
   storeAddress: text(200),
@@ -26,6 +39,7 @@ export const settingsInputSchema = z.object({
   openingHoursText: text(500),
   /** Blank = the default message. */
   closedMessage: text(300),
+  instagram,
   businessDayCutoff: z
     .string()
     .trim()

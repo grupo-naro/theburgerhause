@@ -20,6 +20,7 @@ const input = (over: Record<string, unknown> = {}) => ({
   basePrepMinutes: 30,
   deliveryTravelMinutes: 20,
   closedMessage: "Hoy no abrimos. ¡Te esperamos mañana!",
+  instagram: "@theburgerhouse_828",
   ...over,
 });
 
@@ -63,6 +64,7 @@ describe("saveSettings", () => {
       basePrepMinutes: 30,
       deliveryTravelMinutes: 20,
       closedMessage: "Hoy no abrimos. ¡Te esperamos mañana!",
+      instagram: "theburgerhouse_828",
     });
     expect(await db().select().from(s.settings).where(eq(s.settings.key, "delivery_fee"))).toHaveLength(0);
   });
@@ -84,7 +86,7 @@ describe("saveSettings", () => {
     await saveSettings(db(), input({ acceptingOrders: false, bankAlias: "" }));
     const got = await getSettings(db());
     expect(got).toMatchObject({ acceptingOrders: false, bankAlias: "" });
-    expect(await db().select().from(s.settings)).toHaveLength(12);
+    expect(await db().select().from(s.settings)).toHaveLength(13);
   });
   it("rejects an invalid CBU / alias with field errors and writes nothing", async () => {
     const r = await saveSettings(db(), input({ bankCbu: "123", bankAlias: "no valido" }));

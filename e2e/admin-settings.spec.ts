@@ -24,6 +24,7 @@ test("saves store data, alias/CBU and the toggle, and they persist after reload;
   await page.getByLabel("Teléfono").fill("+54 11 5555-1234");
   await page.getByLabel("WhatsApp").fill("5491155551234");
   await page.getByLabel("Horarios").fill("Lun a Dom de 20 a 00");
+  await page.getByLabel("Instagram").fill("@theburgerhouse_828");
   await page.getByLabel("Alias").fill("burger.house.828");
   await page.getByLabel("CBU / CVU").fill("0000003100012345678901");
   await expect(page.getByLabel("Costo de envío ($)")).toHaveCount(0); // typed by the cashier, by zone
@@ -38,6 +39,18 @@ test("saves store data, alias/CBU and the toggle, and they persist after reload;
   await expect(page.getByLabel("CBU / CVU")).toHaveValue("0000003100012345678901");
   await expect(page.getByLabel("WhatsApp")).toHaveValue("5491155551234");
   await expect(page.getByLabel("Horarios")).toHaveValue("Lun a Dom de 20 a 00");
+  await expect(page.getByLabel("Instagram")).toHaveValue("theburgerhouse_828");
+
+  // The footer links the profile; clearing the field removes it.
+  await page.goto("/");
+  const ig = page.getByRole("contentinfo").getByRole("link", { name: "@theburgerhouse_828" });
+  await expect(ig).toHaveAttribute("href", "https://instagram.com/theburgerhouse_828");
+  await page.goto("/admin/ajustes");
+  await page.getByLabel("Instagram").fill("");
+  await page.getByRole("button", { name: "Guardar ajustes" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Ajustes guardados" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("contentinfo").getByText("Instagram")).toHaveCount(0);
 });
 
 test("the quick toggle pauses and resumes orders, and the form follows it", async ({ page }) => {

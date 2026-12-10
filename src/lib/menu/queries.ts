@@ -27,7 +27,7 @@ export async function getMenu(): Promise<PublicMenu> {
 
 export type PublicStoreInfo = Pick<
   Settings,
-  "storeName" | "storeAddress" | "storePhone" | "whatsapp" | "openingHoursText" | "closedMessage"
+  "storeName" | "storeAddress" | "storePhone" | "whatsapp" | "openingHoursText" | "closedMessage" | "instagram"
 >;
 
 /**
@@ -46,5 +46,6 @@ export async function getPublicStoreInfo(): Promise<PublicStoreInfo> {
     whatsapp: s.whatsapp,
     openingHoursText: s.openingHoursText,
     closedMessage: s.closedMessage,
+    instagram: s.instagram,
   };
 }

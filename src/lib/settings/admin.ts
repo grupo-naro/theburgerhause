@@ -35,6 +35,7 @@ export async function saveSettings(db: Conn, input: unknown): Promise<Result<nul
     basePrepMinutes: v.basePrepMinutes,
     deliveryTravelMinutes: v.deliveryTravelMinutes,
     closedMessage: v.closedMessage,
+    instagram: v.instagram,
   };
   try {
     await asDb(db).transaction((tx) =>

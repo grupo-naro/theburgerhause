@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { getPublicStoreInfo } from "@/lib/menu/queries";
-import { ChatIcon, ClockIcon, PhoneIcon, PinIcon } from "./icons";
+import { ChatIcon, ClockIcon, InstagramIcon, PhoneIcon, PinIcon } from "./icons";
 
 const digits = (s: string) => s.replace(/\D/g, "");
 
@@ -28,7 +28,7 @@ export async function StoreFooter() {
   const info = await getPublicStoreInfo();
   const wa = digits(info.whatsapp);
   const tel = digits(info.storePhone);
-  const hasContact = info.storeAddress || tel || wa || info.openingHoursText;
+  const hasContact = info.storeAddress || tel || wa || info.instagram || info.openingHoursText;
 
   return (
     <footer className="mt-12 bg-brand-700 pb-[var(--floating-clearance)] text-white">
@@ -64,6 +64,18 @@ export async function StoreFooter() {
               <Row icon={<ChatIcon className="size-4" />} label="WhatsApp">
                 <a className={link} href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer">
                   Escribinos
+                </a>
+              </Row>
+            )}
+            {info.instagram && (
+              <Row icon={<InstagramIcon className="size-4" />} label="Instagram">
+                <a
+                  className={link}
+                  href={`https://instagram.com/${info.instagram}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  @{info.instagram}
                 </a>
               </Row>
             )}

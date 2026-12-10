@@ -14,6 +14,7 @@ const base = {
   basePrepMinutes: 25,
   deliveryTravelMinutes: 15,
   closedMessage: "",
+  instagram: "",
 };
 
 describe("minutes", () => {
@@ -64,6 +65,20 @@ describe("settingsInputSchema", () => {
     );
     expect(settingsInputSchema.safeParse({ ...base, whatsapp: "wa me" }).success).toBe(false);
     expect(settingsInputSchema.safeParse({ ...base, storePhone: "1".repeat(31) }).success).toBe(false);
+  });
+});
+
+describe("instagram", () => {
+  it("normalizes a pasted @user or profile link to the bare user", () => {
+    for (const v of ["theburgerhouse_828", "@theburgerhouse_828", " https://www.instagram.com/theburgerhouse_828/ ", "instagram.com/theburgerhouse_828"]) {
+      expect(settingsInputSchema.parse({ ...base, instagram: v }).instagram).toBe("theburgerhouse_828");
+    }
+    expect(settingsInputSchema.parse({ ...base, instagram: "" }).instagram).toBe("");
+  });
+  it("rejects anything that is not a handle", () => {
+    for (const instagram of ["con espacio", "a".repeat(31), "user!", "https://facebook.com/x"]) {
+      expect(settingsInputSchema.safeParse({ ...base, instagram }).success).toBe(false);
+    }
   });
 });
 

@@ -18,6 +18,7 @@ describe("parseSettings", () => {
       basePrepMinutes: 25,
       deliveryTravelMinutes: 15,
       closedMessage: "Por el momento no estamos tomando pedidos.",
+      instagram: "",
     });
   });
   it("reads known keys and merges the rest with defaults", () => {

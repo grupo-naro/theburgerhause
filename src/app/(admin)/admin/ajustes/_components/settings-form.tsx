@@ -22,6 +22,7 @@ export type SettingsFormValues = {
   basePrepMinutes: number;
   deliveryTravelMinutes: number;
   closedMessage: string;
+  instagram: string;
 };
 
 export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
@@ -62,6 +63,9 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
             error={fe.whatsapp}
           >
             <Input id="whatsapp" name="whatsapp" type="tel" inputMode="tel" maxLength={30} defaultValue={pick("whatsapp")} hasHint error={fe.whatsapp} />
+          </Field>
+          <Field label="Instagram" htmlFor="instagram" hint="Tu usuario, sin @. Ej: theburgerhouse_828. Aparece en el pie de la tienda." error={fe.instagram}>
+            <Input id="instagram" name="instagram" maxLength={200} autoCapitalize="none" spellCheck={false} defaultValue={pick("instagram")} hasHint error={fe.instagram} />
           </Field>
         </div>
         <Field label="Horarios" htmlFor="openingHoursText" hint="Texto libre que ve el cliente. Ej: Lun a Dom de 20 a 00." error={fe.openingHoursText}>

@@ -17,6 +17,7 @@ import { DEFAULT_CLOSED_MESSAGE } from "./closed-message";
  *  business_day_cutoff -> businessDayCutoff ("06:00", HH:MM Buenos Aires: orders numbering and business date roll here)
  *  base_prep_minutes -> basePrepMinutes (25, integer 5-180)
  *  delivery_travel_minutes -> deliveryTravelMinutes (15, integer 0-120)
+ *  instagram -> instagram ("", the bare handle: shown in the store footer)
  *  closed_message -> closedMessage (DEFAULT_CLOSED_MESSAGE; blank falls back to it): what the store shows while orders are paused
  */
 
@@ -41,6 +42,8 @@ export type Settings = {
   deliveryTravelMinutes: number;
   /** Shown to customers while orders are paused (never blank: a blank one falls back to the default). */
   closedMessage: string;
+  /** Instagram user (no @), or "". */
+  instagram: string;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -57,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   basePrepMinutes: 25,
   deliveryTravelMinutes: 15,
   closedMessage: DEFAULT_CLOSED_MESSAGE,
+  instagram: "",
 };
 
 /** DB key of each field. */
@@ -74,6 +78,7 @@ export const SETTING_KEYS = {
   basePrepMinutes: "base_prep_minutes",
   deliveryTravelMinutes: "delivery_travel_minutes",
   closedMessage: "closed_message",
+  instagram: "instagram",
 } as const satisfies Record<keyof Settings, string>;
 
 type Conn = Db | DbTransaction;
@@ -108,6 +113,7 @@ export function parseSettings(rows: { key: string; value: unknown }[]): Settings
     basePrepMinutes: asPrep(raw.get(k.basePrepMinutes), d.basePrepMinutes),
     deliveryTravelMinutes: asTravel(raw.get(k.deliveryTravelMinutes), d.deliveryTravelMinutes),
     closedMessage: asText(raw.get(k.closedMessage), d.closedMessage),
+    instagram: asString(raw.get(k.instagram), d.instagram),
   };
 }
 

@@ -54,6 +54,7 @@ export default async function AdminSettingsPage() {
           basePrepMinutes: settings.basePrepMinutes,
           deliveryTravelMinutes: settings.deliveryTravelMinutes,
           closedMessage: settings.closedMessage,
+          instagram: settings.instagram,
         }}
       />
       <AnalyticsPinForm hasPin={hasPin} />
