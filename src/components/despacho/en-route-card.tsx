@@ -78,7 +78,7 @@ function RouteOrder({ order, now, canControl }: { order: DispatchOrder; now: num
 
 /** One cadet out on the street: who, how much cash they carry and their orders. */
 export function EnRouteCard({ group, phone, now, caps }: { group: EnRouteGroup; phone: string | null; now: number; caps: Capabilities }) {
-  const { cadet, orders, cashPending } = group;
+  const { cadet, orders, cashPending, cashToStore } = group;
   const oldest = orders.reduce((a, b) => (Date.parse(b.statusSince) < Date.parse(a.statusSince) ? b : a), orders[0]);
   const hasCash = cashPending > 0;
   return (
@@ -111,9 +111,15 @@ export function EnRouteCard({ group, phone, now, caps }: { group: EnRouteGroup; 
       <div className={`mt-3 rounded-xl px-4 py-2.5 ${hasCash ? "bg-cheddar-400/40 ring-1 ring-cheddar-600/60" : "bg-slate-100"}`}>
         <p className="text-sm font-bold tracking-wide text-ink-muted uppercase">Efectivo a rendir</p>
         <p data-testid="cash-pending" className="font-display text-3xl leading-tight font-extrabold text-ink tabular-nums">
-          {formatARS(cashPending)}
+          {formatARS(cashToStore)}
         </p>
-        {hasCash && <p className="text-sm text-ink-muted">El efectivo se rinde solo al marcar Entregado.</p>}
+        {/* The envíos are the cadet's: they collect more than they hand in. */}
+        {cashPending !== cashToStore && (
+          <p data-testid="cash-collect" className="text-base font-semibold text-ink">
+            Cobra a los clientes {formatARS(cashPending)} (los envíos son del cadete)
+          </p>
+        )}
+        {cashToStore > 0 && <p className="text-sm text-ink-muted">El efectivo se rinde solo al marcar Entregado.</p>}
       </div>
 
       <ul className="mt-3 space-y-3" aria-label={`Pedidos de ${cadet.name}`}>

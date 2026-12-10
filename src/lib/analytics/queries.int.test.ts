@@ -97,6 +97,15 @@ describe("getKpis", () => {
     expect(cur).toEqual({ revenue: 35_000, orders: 3, avgTicket: 11_667, cancelledCount: 1, cancelledAmount: 7_000 });
   });
 
+  it("the envío is the cadet's: delivery orders count only their products as revenue (cancelled ones too)", async () => {
+    const delivery = { channel: "web" as const, fulfillment: "delivery" as const, pagerNumber: null };
+    await insertOrder({ ...delivery, subtotal: 10_000, deliveryFee: 1_000, total: 11_000 });
+    await insertOrder({ total: 5_000 });
+    await insertOrder({ ...delivery, subtotal: 4_000, deliveryFee: 500, total: 4_500, status: "cancelado" });
+    const { cur } = await getKpis(db(), WEEK);
+    expect(cur).toEqual({ revenue: 15_000, orders: 2, avgTicket: 7_500, cancelledCount: 1, cancelledAmount: 4_000 });
+  });
+
   it("previous range respects prevCutAt", async () => {
     const p: Period = { ...WEEK, prevCutAt: new Date("2026-11-01T21:00:00-03:00") };
     await insertOrder({ businessDate: "2026-11-01", createdAt: new Date("2026-11-01T20:00:00-03:00") });
@@ -182,6 +191,12 @@ describe("getSellers", () => {
       { userId: fx.camila, name: "Camila", orders: 1, revenue: 12_000, avgTicket: 12_000, addons: 0 },
       { userId: null, name: "Sin asignar", orders: 1, revenue: 4_000, avgTicket: 4_000, addons: 0 },
     ]);
+  });
+
+  it("sellers' revenue leaves out the envío", async () => {
+    await insertOrder({ approvedBy: fx.sofia, channel: "web", fulfillment: "delivery", pagerNumber: null, subtotal: 10_000, deliveryFee: 1_000, total: 11_000 });
+    const rows = await getSellers(db(), WEEK);
+    expect(rows.find((r) => r.userId === fx.sofia)).toMatchObject({ orders: 1, revenue: 10_000, avgTicket: 10_000 });
   });
 
   it("a user who only confirmed add-ons still appears", async () => {

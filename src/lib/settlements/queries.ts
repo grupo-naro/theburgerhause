@@ -48,7 +48,8 @@ export type OwedOrder = {
   id: number;
   number: number;
   deliveredAt: string | null;
-  total: number;
+  /** Centavos the cadet hands in for this order: its products (the envío is the cadet's). */
+  amount: number;
   /** Staff only: the delivery address. */
   address: string | null;
   paymentMethod: "cash";
@@ -94,19 +95,20 @@ export async function listCadetBalances(db: Db): Promise<CadetBalance[]> {
   const owedFilter = sql`${s.orders.status} = 'entregado' and ${s.orders.paymentMethod} = 'cash' and ${s.orders.paymentStatus} = 'pending'`;
   const routeFilter = sql`${s.orders.status} = 'en_camino'`;
   const owedCount = sql<number>`count(*) filter (where ${owedFilter})::int`;
-  // SQL twin of `cashDue` (src/domain/cash-due.ts): a cash order still pending -> its total; a transfer delivery
-  // order -> its envío (collected in cash by the cadet).
-  const cashDueSql = sql`case when ${s.orders.paymentMethod} = 'cash' and ${s.orders.paymentStatus} = 'pending' then ${s.orders.total} when ${s.orders.paymentMethod} = 'transfer' and ${s.orders.fulfillment} = 'delivery' then ${s.orders.deliveryFee} else 0 end`;
+  // SQL twin of `cashToStore` (src/domain/cash-due.ts): what comes back to the store is the products of a cash order
+  // still pending; the envío (and a transfer order's envío collected in cash) is the cadet's.
+  const toStore = sql`greatest(${s.orders.total} - ${s.orders.deliveryFee}, 0)`;
+  const cashToStoreSql = sql`case when ${s.orders.paymentMethod} = 'cash' and ${s.orders.paymentStatus} = 'pending' then ${toStore} else 0 end`;
   const rows = await db
     .select({
       cadetId: s.cadets.id,
       name: s.cadets.name,
       phone: s.cadets.phone,
       active: s.cadets.active,
-      owed: sql<string>`coalesce(sum(${s.orders.total}) filter (where ${owedFilter}), 0)::bigint`,
+      owed: sql<string>`coalesce(sum(${toStore}) filter (where ${owedFilter}), 0)::bigint`,
       owedOrderCount: owedCount,
       inRouteCount: sql<number>`count(*) filter (where ${routeFilter})::int`,
-      inRouteCash: sql<string>`coalesce(sum(${cashDueSql}) filter (where ${routeFilter}), 0)::bigint`,
+      inRouteCash: sql<string>`coalesce(sum(${cashToStoreSql}) filter (where ${routeFilter}), 0)::bigint`,
       shortageTotal: sql<string>`(select coalesce(sum("settlements"."amount" - "settlements"."received_amount"), 0)::bigint from "settlements" where "settlements"."cadet_id" = ${s.cadets.id})`,
       lastSettlementAt: sql<Date | null>`(select max("settlements"."created_at") from "settlements" where "settlements"."cadet_id" = ${s.cadets.id})`,
     })
@@ -241,7 +243,7 @@ export async function getCadetSettlementDetail(
       id: o.id,
       number: o.number,
       deliveredAt: deliveredAt.get(o.id)?.toISOString() ?? null,
-      total: o.total,
+      amount: Math.max(0, o.total - o.deliveryFee),
       address: o.address,
       paymentMethod: "cash" as const,
       items: [...byName].map(([name, quantity]) => ({ name, quantity })),
@@ -263,7 +265,7 @@ export async function getCadetSettlementDetail(
   const recentSettlements = await listSettlements(db, { cadetId, limit: RECENT });
   return {
     cadet,
-    owed: safe(orders.reduce((sum, o) => sum + o.total, 0), "owed"),
+    owed: safe(orders.reduce((sum, o) => sum + o.amount, 0), "owed"),
     orders,
     inRoute,
     recentSettlements,

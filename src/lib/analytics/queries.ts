@@ -25,14 +25,16 @@ const prevRange = (p: Period): SQL =>
     : sql`o.business_date BETWEEN ${p.prevFrom} AND ${p.prevTo}`;
 
 const avg = (revenue: number, orders: number) => (orders ? Math.round(revenue / orders) : 0);
+/** What an order earns the store: its total without the envío (the envío is the cadet's). */
+const STORE_AMOUNT = sql`(o.total - o.delivery_fee)`;
 
 async function kpisFor(db: Db, range: SQL): Promise<Kpis> {
   const { rows } = await db.execute<{ revenue: number; orders: number; cancelled_count: number; cancelled_amount: number }>(sql`
     SELECT
-      COALESCE(SUM(o.total) FILTER (WHERE ${VALID}), 0)::bigint AS revenue,
+      COALESCE(SUM(${STORE_AMOUNT}) FILTER (WHERE ${VALID}), 0)::bigint AS revenue,
       COUNT(*) FILTER (WHERE ${VALID})::int AS orders,
       COUNT(*) FILTER (WHERE o.status = 'cancelado')::int AS cancelled_count,
-      COALESCE(SUM(o.total) FILTER (WHERE o.status = 'cancelado'), 0)::bigint AS cancelled_amount
+      COALESCE(SUM(${STORE_AMOUNT}) FILTER (WHERE o.status = 'cancelado'), 0)::bigint AS cancelled_amount
     FROM orders o
     WHERE ${range}`);
   const r = rows[0];
@@ -132,7 +134,7 @@ export async function getHeatmap(db: Db, period: Period, cutoff: string = DEFAUL
 export async function getSellers(db: Db, period: Period): Promise<SellerRow[]> {
   const { rows } = await db.execute<{ user_id: number | null; name: string | null; orders: number; revenue: number; addons: number }>(sql`
     WITH sales AS (
-      SELECT o.approved_by AS user_id, COUNT(*)::int AS orders, SUM(o.total)::bigint AS revenue
+      SELECT o.approved_by AS user_id, COUNT(*)::int AS orders, SUM(${STORE_AMOUNT})::bigint AS revenue
       FROM orders o
       WHERE ${VALID} AND ${curRange(period)}
       GROUP BY o.approved_by

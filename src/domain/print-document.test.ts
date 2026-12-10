@@ -357,6 +357,21 @@ describe("renderDeliveryTicket", () => {
     expect(t.filter((x) => x.startsWith("Efectivo: cobrar"))).toHaveLength(1);
   });
 
+  it("a cash order: the cadet hands in only the products (the envío is the cadet's)", () => {
+    expect(textBlock(doc, `Rendir al local: ${formatARS(500000)}`)).toMatchObject({ bold: true });
+  });
+
+  it("a transfer order with envío: the cadet hands in nothing (the envío collected is the cadet's)", () => {
+    const d = renderDeliveryTicket(makeOrder({ paymentMethod: "transfer", paymentStatus: "paid", deliveryFee: 50000 }));
+    expect(textBlock(d, `Rendir al local: ${formatARS(0)}`)).toMatchObject({ bold: true });
+  });
+
+  it("no 'Rendir al local' line when the cadet collects nothing", () => {
+    const free = textsOf(renderDeliveryTicket(makeOrder({ paymentMethod: "transfer", paymentStatus: "paid", deliveryFee: 0, total: 500000 })));
+    const paid = textsOf(renderDeliveryTicket(makeOrder({ paymentMethod: "cash", paymentStatus: "paid" })));
+    for (const t of [free, paid]) expect(t.some((x) => x.startsWith("Rendir al local"))).toBe(false);
+  });
+
   it("ends with a cut", () => {
     expect(doc.blocks.at(-1)).toEqual({ type: "cut" });
   });

@@ -4,6 +4,7 @@ import * as s from "../src/db/schema";
 import { formatARS } from "../src/domain/money";
 import { listCadetBalances } from "../src/lib/settlements/queries";
 import { formatPesosInput } from "../src/lib/rendicion/parse-pesos";
+import { toStore } from "./helpers/caja";
 import { db } from "./helpers/db";
 import { setCadetActive } from "./helpers/despacho";
 import { shot, shotViewport } from "./helpers/shots";
@@ -31,7 +32,8 @@ async function newCadet(name: string) {
   return c;
 }
 
-const sum = (xs: { total: number }[]) => xs.reduce((a, x) => a + x.total, 0);
+/** What the cadet owes the store for these cash orders: their products (the envíos are the cadet's). */
+const sum = (xs: { total: number; deliveryFee: number }[]) => xs.reduce((a, x) => a + toStore(x), 0);
 const ordersOf = (cadetId: number) => db().select().from(s.orders).where(eq(s.orders.cadetId, cadetId));
 
 test("list: owed amount, count, en-route line, totals strip, 'Al día', inactive debtor, sorted by debt", async ({ page }) => {
@@ -39,7 +41,7 @@ test("list: owed amount, count, en-route line, totals strip, 'Al día', inactive
   const ana = await newCadet(`Ana ${label}`);
   const delivered = [await deliveredFor(ana.id), await deliveredFor(ana.id), await deliveredFor(ana.id)];
   const route = await deliveredFor(ana.id, { delivered: false });
-  await deliveredFor(ana.id, { paymentMethod: "transfer" }); // transfer: its envío was settled on delivery, never owed
+  await deliveredFor(ana.id, { paymentMethod: "transfer" }); // transfer: never owed (its envío is the cadet's), no settlement
   const beto = await newCadet(`Beto ${label}`);
   const zeta = await newCadet(`Zeta ${label}`);
   const zOrder = await deliveredFor(zeta.id);
@@ -50,12 +52,12 @@ test("list: owed amount, count, en-route line, totals strip, 'Al día', inactive
   await expect(card.getByTestId("cadet-owed")).toHaveText(formatARS(sum(delivered)));
   await expect(card.getByTestId("cadet-owed-count")).toHaveText("3 pedidos en efectivo");
   await expect(card.getByTestId("cadet-inroute")).toContainText("1 en ruta");
-  await expect(card.getByTestId("cadet-inroute")).toContainText(formatARS(route.total));
-  await expect(card.getByTestId("cadet-last")).toHaveText(/^hoy \d/); // the envío of the transfer order, settled on delivery
+  await expect(card.getByTestId("cadet-inroute")).toContainText(formatARS(toStore(route)));
+  await expect(card.getByTestId("cadet-last")).toHaveText("Nunca");
   await expect(cadetCard(page, zeta.id).getByTestId("cadet-last")).toHaveText("Nunca");
   await expect(cadetCard(page, beto.id).getByTestId("cadet-owed")).toContainText("Al día");
   await expect(cadetCard(page, zeta.id).getByTestId("inactive-tag")).toBeVisible();
-  await expect(cadetCard(page, zeta.id).getByTestId("cadet-owed")).toHaveText(formatARS(zOrder.total));
+  await expect(cadetCard(page, zeta.id).getByTestId("cadet-owed")).toHaveText(formatARS(toStore(zOrder)));
 
   const balances = await listCadetBalances(db());
   const totalOwed = balances.reduce((a, b) => a + b.owed, 0);
@@ -128,7 +130,7 @@ test("exact settlement: dialog repeats the numbers, receipt, DB and live updates
   const board = await context.newPage();
   await board.goto("/delivery?tab=enroute");
   const group = board.locator(`[data-testid="cadet-group"][data-cadet-id="${cadet.id}"]`);
-  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(route.total));
+  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(toStore(route)));
   await board.close();
 });
 
@@ -218,11 +220,11 @@ test("race: a new delivery while the dialog is open closes it, shows the mismatc
   await expect(page.getByTestId("confirm-dialog")).toBeVisible();
 
   const second = await deliveredFor(cadet.id);
-  const now = first.total + second.total;
+  const now = toStore(first) + toStore(second);
   await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
   const banner = page.getByTestId("mismatch-banner");
   await expect(banner).toContainText("El saldo cambió");
-  await expect(banner).toContainText(formatARS(first.total));
+  await expect(banner).toContainText(formatARS(toStore(first)));
   await expect(banner).toContainText(formatARS(now));
   await expect(page.getByTestId("received-input")).toHaveValue(formatPesosInput(now));
   await expect(page.getByTestId("owed-amount")).toHaveText(formatARS(now));
@@ -240,17 +242,17 @@ test("server AMOUNT_MISMATCH: confirming a stale figure shows antes/ahora, reset
     const stale = await admin.newPage();
     await stale.goto(`/delivery/rendicion?cadet=${cadet.id}`);
     await expect(stale.getByTestId("cadet-detail")).toBeVisible();
-    await expect(stale.getByTestId("owed-amount")).toHaveText(formatARS(first.total));
+    await expect(stale.getByTestId("owed-amount")).toHaveText(formatARS(toStore(first)));
     await stale.getByTestId("confirm-settlement").click();
     await expect(stale.getByTestId("confirm-dialog")).toBeVisible();
 
     const second = await deliveredFor(cadet.id);
-    const now = first.total + second.total;
+    const now = toStore(first) + toStore(second);
     await stale.getByTestId("confirm-yes").click();
 
     const banner = stale.getByTestId("mismatch-banner");
     await expect(banner).toContainText("El saldo cambió");
-    await expect(banner).toContainText(`antes ${formatARS(first.total)}`);
+    await expect(banner).toContainText(`antes ${formatARS(toStore(first))}`);
     await expect(banner).toContainText(`ahora ${formatARS(now)}`);
     await expect(stale.getByTestId("confirm-dialog")).toHaveCount(0);
     await expect(stale.getByTestId("received-input")).toHaveValue(formatPesosInput(now));

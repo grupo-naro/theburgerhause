@@ -4,7 +4,7 @@ import * as s from "../src/db/schema";
 import { formatARS } from "../src/domain/money";
 import { formatPesosInput } from "../src/lib/rendicion/parse-pesos";
 import { resetStationAgentState, settleStationJobs } from "./helpers/agent";
-import { eventsOf, openDelivery, openRetiro, orderById, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, recentRow, typeDeliveryFee } from "./helpers/caja";
+import { eventsOf, openDelivery, openRetiro, orderById, orderCard, parkPendingOrders, placeDeliveryOrder, placeRetiroOrder, printJobsOf, recentRow, toStore, typeDeliveryFee } from "./helpers/caja";
 import { db } from "./helpers/db";
 import { cleanBoard, dcard, lane, runCleanups } from "./helpers/despacho";
 import { customerContext, staffContext } from "./helpers/journey";
@@ -98,7 +98,7 @@ test("J3 takeaway with cash collected at pickup, a rejection with a reason, and 
     });
 
     const delivered = [await deliveredFor(cadet.id), await deliveredFor(cadet.id)];
-    const owed = delivered[0].total + delivered[1].total;
+    const owed = toStore(delivered[0]) + toStore(delivered[1]); // the envíos are the cadet's
     const missing = 250_00;
     await test.step("cadet settlement with a SHORTAGE: the note is required, amounts are recorded, history shows the badge", async () => {
       await openDetail(dispatch, cadet.id);

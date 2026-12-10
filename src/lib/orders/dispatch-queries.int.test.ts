@@ -113,6 +113,9 @@ describe("getDispatchBoard", () => {
     const total = async (id: number) => (await db().select().from(s.orders).where(eq(s.orders.id, id)))[0].total;
     expect(b.enRoute[0].cashPending).toBe(await total(o3.id));
     expect(b.enRoute[1].cashPending).toBe((await total(o1.id)) + 1500_00); // o2 is a paid transfer: only its envío
+    // what comes back to the store: the products of the cash orders (every envío is the cadet's)
+    expect(b.enRoute[0].cashToStore).toBe((await total(o3.id)) - 1500_00);
+    expect(b.enRoute[1].cashToStore).toBe((await total(o1.id)) - 1500_00);
     expect(b.enRoute[1].orders.map((o) => o.id).sort()).toEqual([o1.id, o2.id].sort());
   });
 
@@ -137,7 +140,7 @@ describe("getDispatchBoard", () => {
     expect(b.cadets.map((c) => c.name)).toEqual(["Alfa", "Zeta"]);
     expect(b.cadets[0]).toMatchObject({ id: alfa.id, phone: "11 5555-0000", active: true, enRouteCount: 1 });
     // delivered: cash#1, cash#2 (pending) + transfer (paid, not owed); the 4th is still en camino
-    expect(b.cadets[0].cashDelivered).toBe((await total(orders[0].id)) + (await total(orders[1].id)));
+    expect(b.cadets[0].cashDelivered).toBe((await total(orders[0].id)) - 1500_00 + (await total(orders[1].id)) - 1500_00); // without the envíos
     expect(b.cadets[1]).toMatchObject({ id: zeta.id, enRouteCount: 0, cashDelivered: 0 });
   });
 

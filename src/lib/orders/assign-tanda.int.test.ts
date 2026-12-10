@@ -60,6 +60,7 @@ describe("assignTanda: success", () => {
     if (!r.ok) return;
     const cash = (await orderRow(a.id)).total + (await orderRow(b.id)).total + (await orderRow(c.id)).total;
     expect(r.data.cashToCollect).toBe(cash);
+    expect(r.data.cashToStore).toBe(cash - 3 * (await orderRow(a.id)).deliveryFee); // the envíos stay with the cadet
     for (const o of [a, b, c]) expect(await orderRow(o.id)).toMatchObject({ status: "en_camino", cadetId: cadet.id, tanda: 1 });
     expect(await orderRow(other.id)).toMatchObject({ status: "listo_despacho", cadetId: null, tanda: 2 });
   });

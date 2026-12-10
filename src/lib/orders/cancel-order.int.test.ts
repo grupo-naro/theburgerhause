@@ -93,10 +93,11 @@ describe("cancelOrder (after approval)", () => {
     expect(await cancel(b.id, "Cliente no responde")).toMatchObject({ ok: true });
 
     const rowA = await orderRow(a.id);
+    const owedA = rowA.total - rowA.deliveryFee; // the envío is the cadet's
     const bal = (await listCadetBalances(db())).find((c) => c.cadetId === cadet.id)!;
-    expect(bal.owed).toBe(rowA.total);
-    const settled = await settleCadet(db(), { cadetId: cadet.id, expectedAmount: rowA.total, userId: fx.userId });
-    expect(settled).toMatchObject({ ok: true, data: { amount: rowA.total, orderCount: 1 } });
+    expect(bal.owed).toBe(owedA);
+    const settled = await settleCadet(db(), { cadetId: cadet.id, expectedAmount: owedA, userId: fx.userId });
+    expect(settled).toMatchObject({ ok: true, data: { amount: owedA, orderCount: 1 } });
     expect((await orderRow(b.id)).status).toBe("cancelado");
     expect((await orderRow(b.id)).paymentStatus).toBe("pending");
   });

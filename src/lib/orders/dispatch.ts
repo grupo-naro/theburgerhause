@@ -2,9 +2,9 @@ import { eq, inArray } from "drizzle-orm";
 import type { Db, DbTransaction } from "@/db/client";
 import * as s from "@/db/schema";
 import { canTransition, type Fulfillment, type OrderStatus } from "@/domain/order-status";
-import { cashDue } from "@/domain/cash-due";
+import { cashToStore } from "@/domain/cash-due";
 import { formatARS } from "@/domain/money";
-import { cashToCollect as cashToCollectOf } from "@/lib/despacho/cash";
+import { cashToCollect as cashToCollectOf, cashToStoreOf } from "@/lib/despacho/cash";
 import { cancelPendingAddons } from "./addons";
 import { pgErrorCode } from "./create-order";
 import {
@@ -208,8 +208,9 @@ export async function markDelivered(
   const collects = (o: LockedOrder) => o.fulfillment === "takeaway" && o.paymentStatus === "pending" && o.total > 0;
   const cadetCash = (o: LockedOrder) =>
     o.fulfillment === "delivery" && o.paymentMethod === "cash" && o.paymentStatus === "pending" && o.total > 0 && o.cadetId !== null;
-  // What the cadet hands in for this order: the whole cash total, or the envío of a transfer order (cashDue).
-  const settles = (o: LockedOrder) => o.fulfillment === "delivery" && o.cadetId !== null && cashDue(o) > 0;
+  // What the cadet hands in to the store for this order: the products of a cash order (cashToStore). The envío is the
+  // cadet's, so a transfer order leaves nothing to hand in.
+  const settles = (o: LockedOrder) => o.fulfillment === "delivery" && o.cadetId !== null && cashToStore(o) > 0;
   return move(db, orderId, userId, raw.sector, {
     op: "markDelivered",
     // The domain table also allows para_retirar -> entregado for any order; a delivery order is
@@ -226,7 +227,7 @@ export async function markDelivered(
     // index on settlement_orders.order_id keeps "settled at most once" without it.
     after: async (tx, o) => {
       if (!settles(o) || o.cadetId === null) return {};
-      const amount = cashDue(o); // read from the row locked before the patch (a cash order is still pending there)
+      const amount = cashToStore(o); // read from the row locked before the patch (a cash order is still pending there)
       const [settlement] = await tx
         .insert(s.settlements)
         .values({ cadetId: o.cadetId, amount, receivedAmount: amount, settledBy: userId, note: AUTO_SETTLEMENT_NOTE })
@@ -266,8 +267,10 @@ export async function returnToDispatch(
 export type AssignCadetData = {
   cadet: { id: number; name: string };
   orders: { id: number; number: number; total: number; paymentMethod: "cash" | "transfer"; paymentStatus: "pending" | "paid" }[];
-  /** Centavos: sum of the totals of the cash + payment pending orders of THIS assignment. */
+  /** Centavos the cadet collects from the customers of THIS assignment (`cashDue`: cash totals + transfer envíos). */
   cashToCollect: number;
+  /** Centavos the cadet hands in to the store for THIS assignment (`cashToStore`: products of the cash orders). */
+  cashToStore: number;
   count: number;
 };
 
@@ -398,5 +401,6 @@ export async function assignCadetInTx<F = never>(
     .sort((a, b) => a.id - b.id)
     .map((o) => ({ id: o.id, number: o.number, total: o.total, paymentMethod: o.paymentMethod, paymentStatus: o.paymentStatus }));
   const cashToCollect = cashToCollectOf(ordered);
-  return { ok: true, data: { cadet: { id: cadet.id, name: cadet.name }, orders: out, cashToCollect, count: out.length } };
+  const cashToStore = cashToStoreOf(ordered);
+  return { ok: true, data: { cadet: { id: cadet.id, name: cadet.name }, orders: out, cashToCollect, cashToStore, count: out.length } };
 }

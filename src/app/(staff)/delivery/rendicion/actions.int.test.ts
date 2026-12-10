@@ -17,7 +17,7 @@ import * as core from "@/lib/settlements/settle-cadet";
 import { makeCadet, orderRow } from "@/test-support/dispatch";
 import { redirectOf } from "@/test-support/next-mocks";
 import { seedMenuAndStaff, type Fx } from "@/test-support/orders";
-import { deliveredOrder, sumTotals } from "@/test-support/settlements";
+import { deliveredOrder, sumOwed } from "@/test-support/settlements";
 import { settleCadetAction } from "./actions";
 
 let fx: Fx;
@@ -47,7 +47,7 @@ async function debt() {
   const cadet = await makeCadet("Nahuel");
   const a = await deliveredOrder(fx, cadet.id);
   const b = await deliveredOrder(fx, cadet.id, { units: "two" });
-  return { cadet, ids: [a.id, b.id], owed: await sumTotals([a.id, b.id]) };
+  return { cadet, ids: [a.id, b.id], owed: await sumOwed([a.id, b.id]) };
 }
 
 describe("authorization", () => {

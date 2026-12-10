@@ -30,7 +30,7 @@ describe("pruneSelection", () => {
   it("drops orders that moved to another lane (en route, takeaway, preparing)", () => {
     const moved = board({
       ready: { delivery: [order({ id: 2 })], takeaway: [] },
-      enRoute: [{ cadet: { id: 1, name: "N" }, orders: [order({ id: 1, status: "en_camino" })], cashPending: 0 }],
+      enRoute: [{ cadet: { id: 1, name: "N" }, orders: [order({ id: 1, status: "en_camino" })], cashPending: 0, cashToStore: 0 }],
       preparing: [order({ id: 3, status: "en_preparacion" })],
     });
     expect(pruneSelection([1, 2, 3, 5], moved)).toEqual([2]);

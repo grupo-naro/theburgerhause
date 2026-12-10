@@ -32,6 +32,8 @@ export type AssignTandaData = {
   cadet: { id: number; name: string };
   /** Centavos of cash to collect in this trip. */
   cashToCollect: number;
+  /** Centavos the cadet hands in to the store for this trip (the envíos are the cadet's). */
+  cashToStore: number;
 };
 /** A listed order changed tanda or state, or another ready order joined the tanda, since the screen was drawn. */
 export type TandaChanged = { ok: false; code: "CHANGED"; message: string; details: DispatchFailureDetail[] };
@@ -112,7 +114,7 @@ export async function assignTanda(db: Db, raw: AssignTandaInput): Promise<Assign
       if (!r.ok) return r;
       return {
         ok: true,
-        data: { assigned: r.data.orders.map((o) => o.id), pending, cadet: r.data.cadet, cashToCollect: r.data.cashToCollect },
+        data: { assigned: r.data.orders.map((o) => o.id), pending, cadet: r.data.cadet, cashToCollect: r.data.cashToCollect, cashToStore: r.data.cashToStore },
       };
     });
   } catch (err) {

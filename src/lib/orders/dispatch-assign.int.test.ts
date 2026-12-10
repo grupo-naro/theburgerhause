@@ -57,6 +57,8 @@ describe("assignCadet: success", () => {
     expect(r.data.orders.find((o) => o.id === b.id)).toMatchObject({ paymentMethod: "transfer", paymentStatus: "paid" });
     // the transfer's envío ($ 1.500) is collected in cash too
     expect(r.data.cashToCollect).toBe((await totalOf(a.id)) + (await totalOf(c.id)) + 1500_00);
+    // what comes back to the store: the products of the cash orders (the envíos are the cadet's)
+    expect(r.data.cashToStore).toBe((await totalOf(a.id)) - 1500_00 + (await totalOf(c.id)) - 1500_00);
     for (const o of [a, b, c]) {
       expect(await orderRow(o.id)).toMatchObject({ status: "en_camino", cadetId: cadet.id });
       const evs = await orderEventsOf(o.id);

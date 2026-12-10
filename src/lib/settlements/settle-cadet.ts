@@ -42,6 +42,7 @@ export type SettleData = {
   /** Centavos missing: amount - receivedAmount (0 for an exact receipt). */
   shortage: number;
   orderCount: number;
+  /** `total`: what the cadet handed in for the order, as on the settlement line (its products; the envío is the cadet's). */
   orders: { id: number; number: number; total: number }[];
   cadet: { id: number; name: string };
 };
@@ -87,14 +88,16 @@ export async function settleCadet(
         eq(s.orders.paymentStatus, "pending"),
       );
       const rows = await tx
-        .select({ id: s.orders.id, number: s.orders.number, total: s.orders.total })
+        .select({ id: s.orders.id, number: s.orders.number, total: s.orders.total, deliveryFee: s.orders.deliveryFee })
         .from(s.orders)
         .where(owing)
         .orderBy(s.orders.id)
         .for("update");
+      // The envío is the cadet's: only the products come back to the store (domain `cashToStore`).
+      const amountOf = (o: { total: number; deliveryFee: number }) => Math.max(0, o.total - o.deliveryFee);
       if (rows.length === 0) return nothingToSettle(cadet.name);
 
-      const actual = rows.reduce((sum, o) => sum + o.total, 0);
+      const actual = rows.reduce((sum, o) => sum + amountOf(o), 0);
       if (!Number.isSafeInteger(actual)) throw new Error("settlement sum is not a safe integer");
       if (actual !== expectedAmount) {
         return fail(
@@ -110,7 +113,7 @@ export async function settleCadet(
         .returning({ id: s.settlements.id, createdAt: s.settlements.createdAt });
       await tx
         .insert(s.settlementOrders)
-        .values(rows.map((o) => ({ settlementId: settlement.id, orderId: o.id, amount: o.total })));
+        .values(rows.map((o) => ({ settlementId: settlement.id, orderId: o.id, amount: amountOf(o) })));
 
       const ids = rows.map((o) => o.id);
       const paid = await tx
@@ -142,7 +145,7 @@ export async function settleCadet(
           receivedAmount,
           shortage: actual - receivedAmount,
           orderCount: rows.length,
-          orders: rows.map((o) => ({ id: o.id, number: o.number, total: o.total })),
+          orders: rows.map((o) => ({ id: o.id, number: o.number, total: amountOf(o) })),
           cadet: { id: cadet.id, name: cadet.name },
         },
       };

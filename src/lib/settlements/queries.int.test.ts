@@ -9,7 +9,7 @@ import { cadetBalance, type BalanceOrder } from "@/domain/cadet-balance";
 import { getEnv } from "@/lib/env";
 import { makeCadet } from "@/test-support/dispatch";
 import { seedMenuAndStaff, type Fx } from "@/test-support/orders";
-import { deliveredOrder, deliveredTakeaway, enRouteOrder, sumTotals } from "@/test-support/settlements";
+import { deliveredOrder, deliveredTakeaway, enRouteOrder, sumOwed, sumTotals } from "@/test-support/settlements";
 import { getCadetSettlementDetail, listCadetBalances, listSettlements, totalShortages } from "./queries";
 import { settleCadet } from "./settle-cadet";
 
@@ -23,7 +23,7 @@ beforeEach(async () => {
 afterAll(closeDb);
 
 const settle = async (cadetId: number, ids: number[], note?: string, userId = fx.userId, shortage = 0) => {
-  const expectedAmount = await sumTotals(ids);
+  const expectedAmount = await sumOwed(ids);
   const r = await settleCadet(db(), { cadetId, expectedAmount, receivedAmount: expectedAmount - shortage, userId, ...(note ? { note } : {}) });
   if (!r.ok) throw new Error(`settle failed: ${r.code} ${r.message}`);
   return r.data;
@@ -51,22 +51,23 @@ describe("listCadetBalances", () => {
     expect(list.map((c) => c.name)).toEqual(["Zoe", "Inactivo con deuda", "Ana", "Beto", "Rendido"]);
     expect(list.find((c) => c.cadetId === idle.id)).toBeUndefined();
     const by = (id: number) => list.find((c) => c.cadetId === id)!;
-    const zoeOwed = await sumTotals(zoeOrders.map((o) => o.id));
+    const zoeOwed = await sumOwed(zoeOrders.map((o) => o.id));
     expect(by(zoe.id)).toMatchObject({ owed: zoeOwed, owedOrderCount: 2, inRouteCount: 0, inRouteCash: 0, lastSettlementAt: null, active: true, phone: "11 5555-0000" });
-    expect(by(ana.id)).toMatchObject({ owed: await sumTotals([anaOrder.id]), owedOrderCount: 1, inRouteCount: 1 });
-    expect(by(debtor.id)).toMatchObject({ active: false, owed: await sumTotals([debtorOrder.id]), owedOrderCount: 1 });
+    expect(by(ana.id)).toMatchObject({ owed: await sumOwed([anaOrder.id]), owedOrderCount: 1, inRouteCount: 1 });
+    expect(by(debtor.id)).toMatchObject({ active: false, owed: await sumOwed([debtorOrder.id]), owedOrderCount: 1 });
     expect(by(beto.id)).toMatchObject({ owed: 0, owedOrderCount: 0, inRouteCount: 2 });
     expect(by(cleared.id)).toMatchObject({ owed: 0, owedOrderCount: 0 });
     expect(typeof by(cleared.id).lastSettlementAt).toBe("string");
     expect(Number.isNaN(Date.parse(by(cleared.id).lastSettlementAt!))).toBe(false);
   });
 
-  it("inRouteCash counts en_camino cash orders still pending and the envío of transfers", async () => {
+  it("inRouteCash is the store's cash still on the street: the products of en_camino cash orders (envíos and transfers are not the store's)", async () => {
     const c = await makeCadet("Ruta");
     const cash = await enRouteOrder(fx, c.id, { units: "two" });
     await enRouteOrder(fx, c.id, { paymentMethod: "transfer" });
     const [row] = await listCadetBalances(db());
-    expect(row).toMatchObject({ inRouteCount: 2, inRouteCash: (await sumTotals([cash.id])) + 1500_00, owed: 0 });
+    expect(await sumOwed([cash.id])).toBeLessThan(await sumTotals([cash.id])); // it has an envío
+    expect(row).toMatchObject({ inRouteCount: 2, inRouteCash: await sumOwed([cash.id]), owed: 0 });
   });
 
   it("lastSettlementAt is the most recent settlement", async () => {
@@ -159,12 +160,12 @@ describe("getCadetSettlementDetail", () => {
     expect(d).not.toBeNull();
     if (!d) return;
     expect(d.cadet).toMatchObject({ id: cadet.id, name: "Nahuel", active: true });
-    expect(d.owed).toBe(await sumTotals([early.id, late.id]));
+    expect(d.owed).toBe(await sumOwed([early.id, late.id]));
     expect(d.orders.map((o) => o.id)).toEqual([early.id, late.id]);
     expect(d.orders[0]).toMatchObject({
       id: early.id,
       number: early.number,
-      total: await sumTotals([early.id]),
+      amount: await sumOwed([early.id]),
       paymentMethod: "cash",
       address: "Av. Siempreviva 742",
       deliveredAt: t0.toISOString(),

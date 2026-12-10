@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { formatARS } from "../src/domain/money";
+import { toStore } from "./helpers/caja";
 import { noHorizontalOverflow } from "./helpers/checkout";
 import { shot, shotViewport } from "./helpers/shots";
 import { deliveredFor, ensureCadet, openDetail, openList, retireCadets, tag } from "./helpers/rendicion";
@@ -31,7 +32,7 @@ test("layout: list and detail at 1280 / 1024 / 768 without overflow, with big ta
   const orders = [await deliveredFor(main.id), await deliveredFor(main.id), await deliveredFor(main.id)];
   await deliveredFor(main.id, { delivered: false });
   await deliveredFor(other.id);
-  const owed = orders.reduce((a, o) => a + o.total, 0);
+  const owed = orders.reduce((a, o) => a + toStore(o), 0); // the envíos are the cadet's
 
   for (const size of SIZES) {
     await page.setViewportSize({ width: size.width, height: size.height });

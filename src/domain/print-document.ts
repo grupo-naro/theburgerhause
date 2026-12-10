@@ -1,4 +1,4 @@
-import { cashDue } from "@/domain/cash-due";
+import { cashDue, cashToStore } from "@/domain/cash-due";
 import { formatARS } from "@/domain/money";
 
 export type PrintBlock =
@@ -211,7 +211,8 @@ function updatedBlocks(opts: DeliveryTicketOptions): PrintBlock[] {
 /**
  * Delivery (dispatch) ticket: the one that travels with the order. Address, phone, payment, items; no
  * logo, no thanks. What the cadet collects in cash is spelled out (`cashDue`): "Efectivo: cobrar $total" for a cash order,
- * "Cobrar envío en efectivo: $X" for a transfer one (the transfer covered the products). With `updated`
+ * "Cobrar envío en efectivo: $X" for a transfer one (the transfer covered the products), then what the cadet hands in
+ * to the store ("Rendir al local": the products of a cash order, $0 for a transfer: the envío is the cadet's). With `updated`
  * (re-printed after an add-on) it says so right under the header, so the cadet discards the older paper.
  */
 export function renderDeliveryTicket(order: PrintableOrder, opts: DeliveryTicketOptions = {}): PrintDocument {
@@ -232,6 +233,8 @@ export function renderDeliveryTicket(order: PrintableOrder, opts: DeliveryTicket
       ...totalsBlocks(order),
       collect ? text(`Efectivo: cobrar ${formatARS(order.total)}`, { bold: true }) : text(paymentLine(order)),
       ...(!collect && due > 0 ? [text(`Cobrar envío en efectivo: ${formatARS(due)}`, { bold: true })] : []),
+      // The envío is the cadet's: only the products of a cash order come back to the store.
+      ...(due > 0 ? [text(`Rendir al local: ${formatARS(cashToStore(order))}`, { bold: true })] : []),
       CUT,
     ],
   };

@@ -168,7 +168,7 @@ export function DispatchBoard({ board, role, serverNow, sector = null, lanes, sh
       onOk: (data) => {
         const n = data.count;
         toast.show({
-          message: `${n} ${n === 1 ? "pedido en camino" : "pedidos en camino"} con ${data.cadet.name} · Efectivo a rendir ${formatARS(data.cashToCollect)}`,
+          message: `${n} ${n === 1 ? "pedido en camino" : "pedidos en camino"} con ${data.cadet.name} · Efectivo a rendir ${formatARS(data.cashToStore)}`,
           durationMs: 6000,
         });
         dispatch({ type: "clear" });
@@ -198,7 +198,7 @@ export function DispatchBoard({ board, role, serverNow, sector = null, lanes, sh
       onOk: (data) => {
         const n = data.assigned.length;
         toast.show({
-          message: `Tanda ${tandaMode.number}: ${n} ${n === 1 ? "pedido en camino" : "pedidos en camino"} con ${data.cadet.name} · Efectivo a rendir ${formatARS(data.cashToCollect)}`,
+          message: `Tanda ${tandaMode.number}: ${n} ${n === 1 ? "pedido en camino" : "pedidos en camino"} con ${data.cadet.name} · Efectivo a rendir ${formatARS(data.cashToStore)}`,
           durationMs: 6000,
         });
         setTandaPick(null);

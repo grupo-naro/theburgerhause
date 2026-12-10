@@ -174,6 +174,7 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       expect(d).toContain(`Env¡o: ${money(FEE)}`); // « Envío » in cp858
       expect(d).toContain(`TOTAL: ${money(expectedTotal)}`);
       expect(d).toContain(`Cobrar env¡o en efectivo: ${money(FEE)}`); // the transfer covered the products
+      expect(d).toContain(`Rendir al local: ${money(0)}`); // the envío is the cadet's
       expect(d).not.toContain("GRACIAS");
       expect(d).not.toContain("1) RANCHITA SIMPLE"); // no kitchen comanda layout
       // each unit with its modification right under it, customer-facing names
@@ -257,9 +258,10 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       for (const e of extra) expect(await orderById(e.id)).toMatchObject({ status: "entregado", paymentStatus: "paid" });
     });
 
-    const owed = extra[0].total + extra[1].total;
+    // what the cadet hands in: the products of the two cash orders (every envío is the cadet's)
+    const owed = extra[0].total - EXTRA_FEE + extra[1].total - EXTRA_FEE;
     await test.step("rendición: nothing is left to settle by hand; each cash order has its automatic settlement", async () => {
-      expect(owed).toBe(2 * (ranchita + sinCheddar + EXTRA_FEE)); // from the seed prices
+      expect(owed).toBe(2 * (ranchita + sinCheddar)); // from the seed prices
       await openDetail(dispatch, cadet.id);
       await expect(dispatch.getByTestId("owed-row")).toHaveCount(0);
       await expect(dispatch.getByTestId("owed-amount")).toHaveText(formatARS(0));
@@ -289,16 +291,16 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       const deliveryStation = await findStation(DELIVERY_STATION);
       expect(await db().select().from(s.printJobs).where(and(eq(s.printJobs.stationId, deliveryStation.id), inArray(s.printJobs.orderId, ids)))).toHaveLength(0);
 
-      // settlements: one automatic per order the cadet collected cash for (the transfer one: its envío), exact, no shortage
+      // settlements: one automatic per cash order, for its products, exact, no shortage; the transfer one has none
+      // (the transfer paid the products and the envío collected in cash is the cadet's)
       const settlements = await settlementsOf(cadet.id);
-      expect(settlements).toHaveLength(3);
-      expect(settlements.reduce((sum, st) => sum + st.amount, 0)).toBe(owed + FEE);
+      expect(settlements).toHaveLength(2);
+      expect(settlements.reduce((sum, st) => sum + st.amount, 0)).toBe(owed);
       for (const st of settlements) {
         expect(st).toMatchObject({ receivedAmount: st.amount, settledBy: encargada.id, note: "Rendición automática al entregar" });
       }
       const lines = (await Promise.all(settlements.map((st) => settlementLines(st.id)))).flat();
-      expect(lines.map((l) => l.orderId).sort((a, b) => a - b)).toEqual(ids.slice().sort((a, b) => a - b));
-      expect(lines.find((l) => l.orderId === orderId)).toMatchObject({ amount: FEE });
+      expect(lines.map((l) => l.orderId).sort((a, b) => a - b)).toEqual(extra.map((e) => e.id).sort((a, b) => a - b));
 
       // the audit trail of the web order: complete, in order, by the right actors
       const events = await eventsOf(orderId);
@@ -309,9 +311,8 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
         ["en_preparacion", "listo_despacho"],
         ["listo_despacho", "en_camino"],
         ["en_camino", "entregado"],
-        ["entregado", "entregado"], // the automatic settlement of the envío collected in cash
       ]);
-      expect(events.map((e) => e.userId)).toEqual([null, cajera.id, encargada.id, encargada.id, encargada.id, encargada.id, encargada.id]);
+      expect(events.map((e) => e.userId)).toEqual([null, cajera.id, encargada.id, encargada.id, encargada.id, encargada.id]);
       for (let i = 1; i < events.length; i++) expect(events[i].at.getTime()).toBeGreaterThanOrEqual(events[i - 1].at.getTime());
     });
   } finally {

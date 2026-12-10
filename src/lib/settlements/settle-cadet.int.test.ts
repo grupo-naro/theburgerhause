@@ -11,7 +11,7 @@ import { getEnv } from "@/lib/env";
 import { assignCadet, markDelivered, markReady } from "@/lib/orders/dispatch";
 import { makeCadet, orderEventsOf, orderRow, preparingWebOrder } from "@/test-support/dispatch";
 import { seedMenuAndStaff, type Fx } from "@/test-support/orders";
-import { deliveredCounter, deliveredOrder, deliveredTakeaway, enRouteOrder, reopenDebt, sumTotals } from "@/test-support/settlements";
+import { deliveredCounter, deliveredOrder, deliveredTakeaway, enRouteOrder, reopenDebt, sumOwed } from "@/test-support/settlements";
 import { settleCadet } from "./settle-cadet";
 
 const db = () => testDb();
@@ -54,7 +54,7 @@ describe("settleCadet: happy path", () => {
     const c = await deliveredOrder(fx, cadet.id, { units: "melt" });
     const transfer = await deliveredOrder(fx, cadet.id, { paymentMethod: "transfer" });
     const route = await enRouteOrder(fx, cadet.id, { units: "two" });
-    const owed = await sumTotals([a.id, b.id, c.id]);
+    const owed = await sumOwed([a.id, b.id, c.id]);
     expect(await balanceOf(cadet.id)).toMatchObject({ owed, inRoute: 1 });
     const beforeOthers = JSON.stringify([await orderRow(transfer.id), await orderRow(route.id)]);
 
@@ -71,7 +71,7 @@ describe("settleCadet: happy path", () => {
     const so = await db().select().from(s.settlementOrders).orderBy(s.settlementOrders.orderId);
     expect(so).toHaveLength(3);
     expect(r.data.createdAt).toBe(st.createdAt.toISOString()); // the receipt prints the server's clock
-    for (const row of so) expect(row).toMatchObject({ settlementId: st.id, amount: await sumTotals([row.orderId]) });
+    for (const row of so) expect(row).toMatchObject({ settlementId: st.id, amount: await sumOwed([row.orderId]) });
     for (const o of [a, b, c]) {
       expect(await orderRow(o.id)).toMatchObject({ status: "entregado", paymentStatus: "paid", cadetId: cadet.id });
       expect((await orderEventsOf(o.id)).at(-1)).toMatchObject({
@@ -89,13 +89,13 @@ describe("settleCadet: happy path", () => {
   it("a later settlement covers only what was delivered afterwards", async () => {
     const cadet = await makeCadet();
     const a = await deliveredOrder(fx, cadet.id);
-    expect(await settle(cadet.id, await sumTotals([a.id]))).toMatchObject({ ok: true });
+    expect(await settle(cadet.id, await sumOwed([a.id]))).toMatchObject({ ok: true });
     const b = await enRouteOrder(fx, cadet.id, { units: "two" });
-    expect(await settle(cadet.id, await sumTotals([b.id]))).toMatchObject({ ok: false, code: "NOTHING_TO_SETTLE" });
+    expect(await settle(cadet.id, await sumOwed([b.id]))).toMatchObject({ ok: false, code: "NOTHING_TO_SETTLE" });
     await markDelivered(db(), { sector: null, orderId: b.id, userId: fx.userId });
     await reopenDebt(b.id);
-    const r = await settle(cadet.id, await sumTotals([b.id]));
-    expect(r).toMatchObject({ ok: true, data: { orderCount: 1, amount: await sumTotals([b.id]) } });
+    const r = await settle(cadet.id, await sumOwed([b.id]));
+    expect(r).toMatchObject({ ok: true, data: { orderCount: 1, amount: await sumOwed([b.id]) } });
     expect(await db().select().from(s.settlements)).toHaveLength(2);
     expect(await db().select().from(s.settlementOrders)).toHaveLength(2);
   });
@@ -104,7 +104,7 @@ describe("settleCadet: happy path", () => {
     const cadet = await makeCadet();
     const a = await deliveredOrder(fx, cadet.id);
     const b = await deliveredOrder(fx, cadet.id);
-    expect(await settle(cadet.id, await sumTotals([a.id, b.id]), "   ")).toMatchObject({ ok: true });
+    expect(await settle(cadet.id, await sumOwed([a.id, b.id]), "   ")).toMatchObject({ ok: true });
     expect((await db().select().from(s.settlements))[0].note).toBeNull();
   });
 
@@ -112,7 +112,7 @@ describe("settleCadet: happy path", () => {
     const cadet = await makeCadet("Retirado");
     const a = await deliveredOrder(fx, cadet.id);
     expect(await setCadetActive(db(), cadet.id, false)).toMatchObject({ ok: true });
-    expect(await settle(cadet.id, await sumTotals([a.id]))).toMatchObject({ ok: true, data: { cadet: { name: "Retirado" } } });
+    expect(await settle(cadet.id, await sumOwed([a.id]))).toMatchObject({ ok: true, data: { cadet: { name: "Retirado" } } });
     expect((await orderRow(a.id)).paymentStatus).toBe("paid");
   });
 
@@ -159,7 +159,7 @@ describe("settleCadet: orders that are never included", () => {
     const cancelled = await deliveredOrder(fx, cadet.id, { units: "melt" });
     await db().update(s.orders).set({ status: "cancelado" }).where(eq(s.orders.id, cancelled.id));
 
-    const owed = await sumTotals([mine.id]);
+    const owed = await sumOwed([mine.id]);
     const r = await settle(cadet.id, owed);
     expect(r).toMatchObject({ ok: true, data: { orderCount: 1, amount: owed } });
     expect((await orderRow(othersOrder.id)).paymentStatus).toBe("pending");
@@ -173,7 +173,7 @@ describe("settleCadet: refusals write nothing", () => {
     const cadet = await makeCadet("Nahuel");
     const a = await deliveredOrder(fx, cadet.id);
     const b = await deliveredOrder(fx, cadet.id, { units: "two" });
-    const actual = await sumTotals([a.id, b.id]);
+    const actual = await sumOwed([a.id, b.id]);
     const before = await snapshot();
     for (const expected of [actual + 1, actual - 1, 1]) {
       const r = await settle(cadet.id, expected, "nota");
@@ -214,7 +214,7 @@ describe("settleCadet: refusals write nothing", () => {
     const [old] = await db().insert(s.settlements).values({ cadetId: cadet.id, amount: 1, receivedAmount: 1 }).returning();
     await db().insert(s.settlementOrders).values({ settlementId: old.id, orderId: a.id, amount: 1 });
     const before = await snapshot();
-    const r = await settle(cadet.id, await sumTotals([a.id]));
+    const r = await settle(cadet.id, await sumOwed([a.id]));
     expect(r).toMatchObject({ ok: false, code: "NOTHING_TO_SETTLE" });
     expect(JSON.stringify(r)).not.toMatch(/settlement_orders|duplicate|23505/);
     expect(await snapshot()).toBe(before);
@@ -237,7 +237,7 @@ describe("settleCadet: concurrency (Review Focus 5)", () => {
       const cadet = await makeCadet(`Racer ${round}`);
       const orders = [await deliveredOrder(fx, cadet.id), await deliveredOrder(fx, cadet.id, { units: "two" }), await deliveredOrder(fx, cadet.id, { units: "melt" })];
       const ids = orders.map((o) => o.id);
-      const owed = await sumTotals(ids);
+      const owed = await sumOwed(ids);
       const results = await Promise.all(Array.from({ length: 5 }, (_, i) => settle(cadet.id, owed, `pc ${i}`, i % 2 ? fx.userId : fx.otherUserId)));
       expect(results.filter((r) => r.ok)).toHaveLength(1);
       for (const r of results) if (!r.ok) expect(["NOTHING_TO_SETTLE", "AMOUNT_MISMATCH"]).toContain(r.code);
@@ -257,7 +257,7 @@ describe("settleCadet: concurrency (Review Focus 5)", () => {
   it("different amounts racing: still exactly one settlement", async () => {
     const cadet = await makeCadet();
     const a = await deliveredOrder(fx, cadet.id);
-    const owed = await sumTotals([a.id]);
+    const owed = await sumOwed([a.id]);
     const results = await Promise.all([settle(cadet.id, owed), settle(cadet.id, owed + 100), settle(cadet.id, owed), settle(cadet.id, 7)]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(await db().select().from(s.settlements)).toHaveLength(1);
@@ -268,7 +268,7 @@ describe("settleCadet: concurrency (Review Focus 5)", () => {
       const cadet = await makeCadet(`Round ${round}`);
       const base = [await deliveredOrder(fx, cadet.id), await deliveredOrder(fx, cadet.id, { units: "two" })];
       const late = await enRouteOrder(fx, cadet.id, { units: "melt" });
-      const owed = await sumTotals(base.map((o) => o.id));
+      const owed = await sumOwed(base.map((o) => o.id));
       const [r, d] = await Promise.all([settle(cadet.id, owed), markDelivered(db(), { sector: null, orderId: late.id, userId: fx.userId })]);
       expect(d.ok).toBe(true);
       // markDelivered settles `late` by itself and never enters the manual settlement's figure
@@ -294,7 +294,7 @@ describe("settleCadet: concurrency (Review Focus 5)", () => {
       const ready = await preparingWebOrder(fx, { fulfillment: "delivery" });
       await markReady(db(), { sector: null, orderId: ready.id, userId: fx.userId });
       const [r, asg] = await Promise.all([
-        settle(cadet.id, await sumTotals([a.id])),
+        settle(cadet.id, await sumOwed([a.id])),
         assignCadet(db(), { sector: null, orderIds: [ready.id], cadetId: cadet.id, userId: fx.userId }),
       ]);
       expect(r).toMatchObject({ ok: true });
@@ -322,7 +322,7 @@ describe("settleCadet: notifications and rollback", () => {
   it("after commit: one `settled` event per order; refusals emit nothing", async () => {
     const cadet = await makeCadet();
     const os = [await deliveredOrder(fx, cadet.id), await deliveredOrder(fx, cadet.id, { units: "two" })];
-    const owed = await sumTotals(os.map((o) => o.id));
+    const owed = await sumOwed(os.map((o) => o.id));
     const { client, received } = await listen();
     try {
       received.length = 0;
@@ -341,7 +341,7 @@ describe("settleCadet: notifications and rollback", () => {
   it("a commit that FAILS after the notifies rolls everything back and emits nothing", async () => {
     const cadet = await makeCadet();
     const os = [await deliveredOrder(fx, cadet.id), await deliveredOrder(fx, cadet.id, { units: "two" })];
-    const owed = await sumTotals(os.map((o) => o.id));
+    const owed = await sumOwed(os.map((o) => o.id));
     const before = await snapshot();
     const { client, received } = await listen();
     try {
@@ -376,7 +376,7 @@ describe("settleCadet: received amount and shortages", () => {
   async function debtOf(name = "Nahuel") {
     const cadet = await makeCadet(name);
     const ids = [(await deliveredOrder(fx, cadet.id)).id, (await deliveredOrder(fx, cadet.id, { units: "two" })).id];
-    return { cadet, ids, owed: await sumTotals(ids) };
+    return { cadet, ids, owed: await sumOwed(ids) };
   }
 
   it("an exact receipt (the default) records no shortage", async () => {
@@ -454,7 +454,7 @@ describe("settleCadet: received amount and shortages", () => {
     await db().insert(s.settlementOrders).values({ settlementId: old.id, orderId: a.id, amount: 1 });
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      await settle(cadet.id, await sumTotals([a.id]));
+      await settle(cadet.id, await sumOwed([a.id]));
       const logged = JSON.stringify(spy.mock.calls);
       expect(logged).toContain("settlement_orders_order_uniq");
       expect(logged).not.toMatch(/insert|select|values/i);

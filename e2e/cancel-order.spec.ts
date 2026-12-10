@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import * as s from "../src/db/schema";
 import { formatARS } from "../src/domain/money";
 import { listCadetBalances } from "../src/lib/settlements/queries";
-import { eventsOf, openDelivery, openRetiro, orderById, printJobsOf } from "./helpers/caja";
+import { eventsOf, openDelivery, openRetiro, orderById, printJobsOf, toStore } from "./helpers/caja";
 import { db } from "./helpers/db";
 import {
   assignInDb,
@@ -135,9 +135,9 @@ test.describe("encargada (delivery)", () => {
     expect((await orderById(failed.id)).status).toBe("cancelado");
 
     const balance = (await listCadetBalances(db())).find((b) => b.cadetId === cadet.id)!;
-    expect(balance.owed).toBe(delivered.total);
+    expect(balance.owed).toBe(toStore(delivered)); // the envío is the cadet's
     await openDetail(page, cadet.id);
-    await expect(page.getByTestId("cadet-detail")).toContainText(formatARS(delivered.total));
+    await expect(page.getByTestId("cadet-detail")).toContainText(formatARS(toStore(delivered)));
     await expect(page.getByTestId("cadet-detail")).not.toContainText(`#${failed.number}`);
     await retireCadets([cadet.id]);
   });

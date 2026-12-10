@@ -74,4 +74,9 @@ export async function deliveredCounter(fx: Fx, pagerNumber: number) {
 }
 
 export const totalOf = async (id: number) => (await testDb().select({ t: s.orders.total }).from(s.orders).where(eq(s.orders.id, id)))[0].t;
-export const sumTotals = async (ids: number[]) => (await Promise.all(ids.map(totalOf))).reduce((a, b) => a + b, 0);
+export const sumTotals = async (ids: number[]) => (await Promise.all(ids.map(totalOf))).reduce((a, b) => a + b, 0);/** What the cadet hands in to the store for one order: its total minus the envío (the envío is the cadet's). */
+export const owedOf = async (id: number) => {
+  const [r] = await testDb().select({ t: s.orders.total, f: s.orders.deliveryFee }).from(s.orders).where(eq(s.orders.id, id));
+  return r.t - r.f;
+};
+export const sumOwed = async (ids: number[]) => (await Promise.all(ids.map(owedOf))).reduce((a, b) => a + b, 0);

@@ -34,7 +34,7 @@ export function OwedOrdersTable({ orders, total, now }: { orders: OwedOrder[]; t
                 <p className="font-semibold break-words">{o.address ?? "Sin dirección"}</p>
                 <p className="text-sm break-words text-ink-muted">{itemsSummary(o)}</p>
               </td>
-              <td className="px-4 py-3 text-right text-lg font-bold whitespace-nowrap tabular-nums">{formatMoney(o.total)}</td>
+              <td className="px-4 py-3 text-right text-lg font-bold whitespace-nowrap tabular-nums">{formatMoney(o.amount)}</td>
             </tr>
           ))}
         </tbody>

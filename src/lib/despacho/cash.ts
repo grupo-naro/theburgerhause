@@ -1,7 +1,7 @@
-import { cashDue, type CashDueOrder } from "@/domain/cash-due";
+import { cashDue, cashToStore, type CashDueOrder } from "@/domain/cash-due";
 import { formatARS } from "@/domain/money";
 
-export { cashDue, type CashDueOrder };
+export { cashDue, cashToStore, type CashDueOrder };
 
 type Payable = { paymentMethod: "cash" | "transfer"; paymentStatus: "pending" | "paid"; total: number };
 
@@ -9,6 +9,13 @@ type Payable = { paymentMethod: "cash" | "transfer"; paymentStatus: "pending" | 
 export function cashToCollect(orders: ReadonlyArray<CashDueOrder>): number {
   let sum = 0;
   for (const o of orders) sum += cashDue(o);
+  return sum;
+}
+
+/** Centavos the cadet hands in to the store for these orders: the sum of `cashToStore` (the envíos are the cadet's). */
+export function cashToStoreOf(orders: ReadonlyArray<CashDueOrder>): number {
+  let sum = 0;
+  for (const o of orders) sum += cashToStore(o);
   return sum;
 }
 

@@ -11,6 +11,8 @@ export type CajaOrderFixture = {
   number: number;
   token: string;
   total: number;
+  /** The envío in the order (0 until the cashier types it on approval). */
+  deliveryFee: number;
   name: string;
   whatsappDigits: string;
 };
@@ -61,6 +63,7 @@ export async function placeCajaOrder(
     number: r.data.number,
     token: r.data.publicToken,
     total: r.data.total,
+    deliveryFee: 0,
     name,
     whatsappDigits: phone.replace(/\D/g, ""),
   };
@@ -197,3 +200,6 @@ export async function typeDeliveryFee(card: Locator, pesos = "1500"): Promise<vo
   const fee = card.getByTestId("delivery-fee");
   if ((await fee.count()) > 0) await fee.fill(pesos);
 }
+
+/** What the cadet hands in to the store for a cash delivery order: the products (the envío is the cadet's). */
+export const toStore = (o: { total: number; deliveryFee: number }): number => o.total - o.deliveryFee;

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
 import * as s from "../src/db/schema";
 import { formatARS } from "../src/domain/money";
-import { orderById } from "./helpers/caja";
+import { orderById, toStore } from "./helpers/caja";
 import { db } from "./helpers/db";
 import {
   assignInDb,
@@ -30,7 +30,7 @@ test.beforeEach(cleanBoard);
 test.afterAll(cleanBoard);
 test.afterEach(runCleanups);
 
-/** The envío placeApproved types: a transfer delivery order sends the cadet to collect it in cash. */
+/** The envío placeApproved types: the cadet collects it (in cash, also on transfer orders) and keeps it. */
 const FEE = 1500_00;
 const eventsTo = async (orderId: number, to: (typeof s.orderEvents.$inferSelect)["toStatus"]) =>
   db().select().from(s.orderEvents).where(and(eq(s.orderEvents.orderId, orderId), eq(s.orderEvents.toStatus, to)));
@@ -71,11 +71,13 @@ test("delivery flow without reloading: prepare, ready, select three, assign to a
   await expect(assign).toBeEnabled();
   await assign.click();
 
-  await expect(page.getByTestId("toast")).toContainText(`3 pedidos en camino con ${cadet.name} · Efectivo a rendir ${formatARS(a.total + b.total + FEE)}`);
+  await expect(page.getByTestId("toast")).toContainText(`3 pedidos en camino con ${cadet.name} · Efectivo a rendir ${formatARS(toStore(a) + toStore(b))}`);
   await expect(page.getByTestId("assign-bar")).toHaveCount(0);
   const group = cadetGroup(page, cadet.id);
   await expect(group.getByTestId("route-count")).toHaveText("3 pedidos");
-  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(a.total + b.total + FEE));
+  // the store gets the products of the cash orders; the cadet collects the envíos too (they are the cadet's)
+  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(toStore(a) + toStore(b)));
+  await expect(group.getByTestId("cash-collect")).toHaveText(`Cobra a los clientes ${formatARS(a.total + b.total + FEE)} (los envíos son del cadete)`);
   await expect(page.getByTestId("lane-ready-delivery-empty")).toBeVisible();
   await expect(page).toHaveTitle("Despacho");
   await shot(page, "despacho-en-camino");
@@ -98,7 +100,7 @@ test("en camino actions: deliver (cash is settled by the same click), fail with 
   await assignInDb([a.id, b.id, c.id, d.id], c1.id);
   await openDespacho(page);
   const group = cadetGroup(page, c1.id);
-  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(a.total + b.total + d.total + FEE)); // + the envío of the transfer order
+  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(toStore(a) + toStore(b) + toStore(d))); // the envíos stay with the cadet
   await expect(group.getByText("El efectivo se rinde solo al marcar Entregado.")).toBeVisible();
   await expect(group.getByTestId("render-link")).toHaveAttribute("href", `/delivery/rendicion?cadet=${c1.id}`);
 
@@ -114,7 +116,7 @@ test("en camino actions: deliver (cash is settled by the same click), fail with 
   const delivered = await orderById(b.id);
   expect(delivered.status).toBe("entregado");
   expect(delivered.paymentStatus).toBe("paid");
-  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(a.total + d.total));
+  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(toStore(a) + toStore(d)));
 
   // Could not deliver: quick reason, back to ready, cadet cleared.
   await routeOrder(page, a.number).getByTestId("return-order").click();
@@ -130,13 +132,13 @@ test("en camino actions: deliver (cash is settled by the same click), fail with 
   expect(back.cadetId).toBeNull();
   const notes = (await db().select().from(s.orderEvents).where(eq(s.orderEvents.orderId, a.id))).map((e) => e.note);
   expect(notes).toContain("No atendió");
-  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(d.total));
+  await expect(group.getByTestId("cash-pending")).toHaveText(formatARS(toStore(d)));
 
   // Re-assign it to the other cadet from the board.
   await dcard(page, a.number).getByTestId("select-order").check();
   await page.getByTestId("cadet-select").selectOption(String(c2.id));
   await page.getByTestId("assign-button").click();
-  await expect(cadetGroup(page, c2.id).getByTestId("cash-pending")).toHaveText(formatARS(a.total));
+  await expect(cadetGroup(page, c2.id).getByTestId("cash-pending")).toHaveText(formatARS(toStore(a)));
   expect((await orderById(a.id)).cadetId).toBe(c2.id);
   expect((await orderById(d.id)).paymentStatus).toBe("pending");
 });

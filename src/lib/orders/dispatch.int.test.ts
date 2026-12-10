@@ -47,7 +47,7 @@ describe("$0 cash orders", () => {
 });
 
 describe("happy flows", () => {
-  it("web delivery: markReady, then (assigned elsewhere) markDelivered settles the cash automatically", async () => {
+  it("web delivery: markReady, then (assigned elsewhere) markDelivered settles the cash automatically, without the envío (it is the cadet's)", async () => {
     const o = await preparingWebOrder(fx, { fulfillment: "delivery", paymentMethod: "cash" });
     expect(await ready(o.id)).toMatchObject({ ok: true });
     expect((await orderRow(o.id)).status).toBe("listo_despacho");
@@ -58,13 +58,15 @@ describe("happy flows", () => {
     const row = await orderRow(o.id);
     expect(row).toMatchObject({ status: "entregado", paymentStatus: "paid", cadetId: cadet.id });
     expect(row.deliveredAt).toEqual(at);
+    expect(row.deliveryFee).toBe(1500_00);
+    const toStore = row.total - row.deliveryFee; // the products: the cadet keeps the envío
     const [link] = await db().select().from(s.settlementOrders).where(eq(s.settlementOrders.orderId, o.id));
-    expect(link).toMatchObject({ amount: row.total });
+    expect(link).toMatchObject({ amount: toStore });
     const [settlement] = await db().select().from(s.settlements).where(eq(s.settlements.id, link.settlementId));
     expect(settlement).toMatchObject({
       cadetId: cadet.id,
-      amount: row.total,
-      receivedAmount: row.total,
+      amount: toStore,
+      receivedAmount: toStore,
       settledBy: fx.userId,
       note: AUTO_SETTLEMENT_NOTE,
     });
@@ -89,19 +91,16 @@ describe("happy flows", () => {
     expect(await settleCadet(db(), { cadetId: cadet.id, expectedAmount: 1, userId: fx.userId })).toMatchObject({ ok: false, code: "NOTHING_TO_SETTLE" });
   });
 
-  it("a delivery transfer settles only its envío, collected in cash by the cadet; the order stays paid", async () => {
+  it("a delivery transfer creates no settlement: the transfer paid the products and the envío collected in cash is the cadet's", async () => {
     const cadet = await makeCadet();
     const o = await preparingWebOrder(fx, { fulfillment: "delivery", paymentMethod: "transfer" }); // envío $ 1.500
     await ready(o.id);
     await db().update(s.orders).set({ status: "en_camino", cadetId: cadet.id }).where(eq(s.orders.id, o.id));
     expect(await deliver(o.id)).toMatchObject({ ok: true, data: { paymentStatus: "paid" } });
-    const [link] = await db().select().from(s.settlementOrders).where(eq(s.settlementOrders.orderId, o.id));
-    expect(link).toMatchObject({ amount: 1500_00 });
-    const [settlement] = await db().select().from(s.settlements).where(eq(s.settlements.id, link.settlementId));
-    expect(settlement).toMatchObject({ cadetId: cadet.id, amount: 1500_00, receivedAmount: 1500_00, note: AUTO_SETTLEMENT_NOTE });
-    expect((await orderEventsOf(o.id)).map((e) => e.note)).toContain(`Rendición #${settlement.id}`);
+    expect(await db().select().from(s.settlementOrders).where(eq(s.settlementOrders.orderId, o.id))).toHaveLength(0);
+    expect(await db().select().from(s.settlements).where(eq(s.settlements.cadetId, cadet.id))).toHaveLength(0);
     const { listCadetBalances } = await import("@/lib/settlements/queries");
-    expect((await listCadetBalances(db())).find((c) => c.cadetId === cadet.id)).toMatchObject({ owed: 0, owedOrderCount: 0 });
+    expect((await listCadetBalances(db())).find((c) => c.cadetId === cadet.id)).toMatchObject({ owed: 0, owedOrderCount: 0, lastSettlementAt: null });
   });
 
   it("a delivery transfer with a free envío creates no settlement", async () => {

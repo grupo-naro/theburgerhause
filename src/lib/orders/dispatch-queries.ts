@@ -5,7 +5,7 @@ import type { Fulfillment, OrderStatus } from "@/domain/order-status";
 import { storedUnitsSchema } from "./addons";
 import { hydrate, orderColumns, scopeFor, type PrintState, type SectorScope } from "./caja-queries";
 import { tandaSummary, type TandaCount } from "./tanda";
-import { cashToCollect } from "@/lib/despacho/cash";
+import { cashToCollect, cashToStoreOf } from "@/lib/despacho/cash";
 import type { TrackingGroup } from "./tracking-groups";
 
 /**
@@ -71,6 +71,8 @@ export type EnRouteGroup = {
   orders: DispatchOrder[];
   /** Centavos the cadet collects for this group: cash orders still pending (total) + envíos of transfers (`cashDue`). */
   cashPending: number;
+  /** Centavos the cadet hands in to the store for this group: products of the cash orders (`cashToStore`). */
+  cashToStore: number;
 };
 
 /** An ACTIVE cadet available for assignment. */
@@ -81,7 +83,7 @@ export type DispatchCadet = {
   active: true;
   /** Orders currently en_camino with this cadet. */
   enRouteCount: number;
-  /** Centavos owed for rendicion: delivered cash orders still `pending` payment (cadetBalance semantics). */
+  /** Centavos owed for rendicion: products of delivered cash orders still `pending` payment (cadetBalance semantics: the envío is the cadet's). */
   cashDelivered: number;
 };
 
@@ -211,7 +213,7 @@ export async function getDispatchBoard(db: Db, ctx: DispatchQueryContext = {}): 
   const owedRows = noCadets
     ? []
     : await db
-    .select({ cadetId: s.orders.cadetId, owed: sql<number>`coalesce(sum(${s.orders.total}), 0)::int` })
+    .select({ cadetId: s.orders.cadetId, owed: sql<number>`coalesce(sum(greatest(${s.orders.total} - ${s.orders.deliveryFee}, 0)), 0)::int` })
     .from(s.orders)
     .where(sql`${s.orders.status} = 'entregado' and ${s.orders.paymentMethod} = 'cash' and ${s.orders.paymentStatus} = 'pending' and ${s.orders.cadetId} is not null`)
     .groupBy(s.orders.cadetId);
@@ -244,6 +246,7 @@ export async function getDispatchBoard(db: Db, ctx: DispatchQueryContext = {}): 
           cadet: { id: cadetId, name: cadet?.name ?? "Cadete" },
           orders: g.orders.map((x) => x.dto),
           cashPending: cashToCollect(g.orders.map((x) => x.dto)),
+          cashToStore: cashToStoreOf(g.orders.map((x) => x.dto)),
         } satisfies EnRouteGroup,
       };
     })
