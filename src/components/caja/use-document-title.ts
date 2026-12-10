@@ -28,6 +28,14 @@ export function useDocumentTitle(pending: number, alert: boolean, base?: string,
 
   useEffect(() => {
     if (!enabled) return;
-    document.title = buildTitle({ pending, alert: alert && phase, base });
+    const want = buildTitle({ pending, alert: alert && phase, base });
+    document.title = want;
+    // After a client navigation Next can write the page's metadata title AFTER this effect ran, wiping the "(N)":
+    // put ours back whenever something else changes the <title>.
+    const observer = new MutationObserver(() => {
+      if (document.title !== want) document.title = want;
+    });
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
   }, [pending, alert, phase, base, enabled]);
 }

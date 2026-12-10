@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { CopyRow } from "@/components/checkout/copy-row";
 import { CheckIcon } from "@/components/menu/icons";
+import { FeeNotice } from "@/components/tracking/fee-notice";
 import { formatARS } from "@/domain/money";
 import type { Fulfillment } from "@/domain/order-status";
+import type { FeeNote } from "@/lib/orders/fee-copy";
 
 type Props = {
   paymentMethod: "cash" | "transfer";
@@ -15,8 +17,8 @@ type Props = {
   pendingAddonTotal?: number;
   /** Only passed while a transfer is still to be verified. */
   bank: { alias: string; cbu: string } | null;
-  /** About the envío (by zone, paid in cash to the cadet on transfers): `customerFeeNote`. */
-  feeNote?: string | null;
+  /** About the envío (by zone; on transfers it is paid to the cadet on arrival): `customerFeeNote`. */
+  feeNote?: FeeNote | null;
 };
 
 /** How the order is paid: transfer data (with the copy affordance of checkout), cash note or "verified". */
@@ -86,11 +88,7 @@ export function PaymentBlock({ paymentMethod, paid, fulfillment, total, pendingA
             </p>
           </div>
         )}
-        {feeNote && (
-          <p data-testid="fee-note" className="text-sm font-medium text-ink">
-            {feeNote}
-          </p>
-        )}
+        {feeNote && <FeeNotice note={feeNote} />}
         {paymentMethod === "transfer" && pendingAddonTotal > 0 && (
           <p data-testid="pending-addon-payment" className="rounded-2xl bg-brand-50 p-3 text-sm font-medium text-ink">
             Te falta pagar <strong className="tabular-nums">{formatARS(pendingAddonTotal)}</strong> del adicional; la vendedora te

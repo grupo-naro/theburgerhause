@@ -101,7 +101,7 @@ describe("approveOrder: the envío the cashier types (by zone)", () => {
     expect(await approve(o.id, { paymentVerified: true, deliveryFee: 500_00 })).toMatchObject({ ok: true, data: { paymentStatus: "paid" } });
     const d = await deliveryPayload(o.id);
     expect(d).toContain("Pago: Transferencia (pagado)");
-    expect(d).toContain(`Cobrar envío en efectivo: ${formatARS(500_00)}`);
+    expect(d).toContain(`Cobrar envío: ${formatARS(500_00)} (efectivo o transferencia)`);
     expect(d).not.toContain("Efectivo: cobrar");
   });
 

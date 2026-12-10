@@ -24,9 +24,9 @@ export function needsCollection(o: Payable & { fulfillment: "delivery" | "takeaw
   return o.fulfillment === "takeaway" && o.paymentMethod === "cash" && o.paymentStatus === "pending" && o.total > 0;
 }
 
-/** Chip text when the cadet collects only the envío of a transfer order in cash ("Envío en efectivo $ 500"); else null. */
+/** Chip text when the cadet collects only the envío of a transfer order ("Cobrar envío $ 500", cash or transfer); else null. */
 export function feeCashLabel(o: CashDueOrder): string | null {
   if (o.paymentMethod !== "transfer") return null;
   const due = cashDue(o);
-  return due > 0 ? `Envío en efectivo ${formatARS(due)}` : null;
+  return due > 0 ? `Cobrar envío ${formatARS(due)}` : null;
 }

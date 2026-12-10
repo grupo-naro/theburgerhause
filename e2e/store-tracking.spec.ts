@@ -75,7 +75,11 @@ test("checkout lands on the tracking page: number, welcome headline, grouped sum
   // Payment block for a transfer: the account, with the copy affordance of checkout.
   await expect(page.getByTestId("transfer-details")).toBeVisible();
   await expect(page.getByTestId("transfer-details")).toContainText(`Transferí ${formatARS(subtotal)}`); // the products only
-  await expect(page.getByTestId("fee-note")).toHaveText("El envío se paga en efectivo al repartidor.");
+  await expect(page.getByTestId("fee-note")).toHaveAttribute("role", "note");
+  await expect(page.getByTestId("fee-note-title")).toHaveText("El envío se le paga al repartidor");
+  await expect(page.getByTestId("fee-note-text")).toHaveText(
+    "Cuando llegue tu pedido, pagale el envío al repartidor, en efectivo o por transferencia. El precio depende de tu zona.",
+  );
   await expect(page.getByTestId("bank-alias")).toHaveText(settings.bankAlias);
   await expect(page.getByTestId("bank-cbu")).toHaveText(settings.bankCbu);
   await page.getByTestId("bank-alias-copy").click();

@@ -341,7 +341,7 @@ describe("renderDeliveryTicket", () => {
     const d = renderDeliveryTicket(makeOrder({ paymentMethod: "transfer", paymentStatus: "paid", deliveryFee: 50000 }));
     const t = textsOf(d);
     expect(t).toContain("Pago: Transferencia (pagado)");
-    expect(textBlock(d, `Cobrar envío en efectivo: ${formatARS(50000)}`)).toMatchObject({ bold: true });
+    expect(textBlock(d, `Cobrar envío: ${formatARS(50000)} (efectivo o transferencia)`)).toMatchObject({ bold: true });
     expect(t.some((x) => x.startsWith("Efectivo: cobrar"))).toBe(false);
   });
 

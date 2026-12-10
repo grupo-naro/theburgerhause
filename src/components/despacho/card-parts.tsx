@@ -52,7 +52,7 @@ export function urgencyAccent(order: DispatchOrder, lane: UrgencyLane, now: numb
 
 /**
  * "Efectivo pendiente" (amber: money to collect) / "Transferencia pagada" (green) etc. A transfer delivery order whose
- * envío the cadet collects in cash adds an amber "Envío en efectivo $X" chip.
+ * envío the cadet collects adds an amber "Cobrar envío $X" chip.
  */
 export function PaymentBadge({ order }: { order: Pick<DispatchOrder, "paymentMethod" | "paymentStatus" | "fulfillment" | "total" | "deliveryFee"> }) {
   const fee = feeCashLabel(order);

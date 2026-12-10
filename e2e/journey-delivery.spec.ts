@@ -173,7 +173,7 @@ test("J1 web delivery order end to end: customer, delivery manager, print agent,
       expect(d).toContain("Pago: Transferencia (pagado)");
       expect(d).toContain(`Env¡o: ${money(FEE)}`); // « Envío » in cp858
       expect(d).toContain(`TOTAL: ${money(expectedTotal)}`);
-      expect(d).toContain(`Cobrar env¡o en efectivo: ${money(FEE)}`); // the transfer covered the products
+      expect(d).toContain(`Cobrar env¡o: ${money(FEE)} (efectivo o transferencia)`); // the transfer covered the products
       expect(d).toContain(`Rendir al local: ${money(0)}`); // the envío is the cadet's
       expect(d).not.toContain("GRACIAS");
       expect(d).not.toContain("1) RANCHITA SIMPLE"); // no kitchen comanda layout

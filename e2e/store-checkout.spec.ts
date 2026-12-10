@@ -81,7 +81,12 @@ test("full happy path: delivery paid by transfer creates exactly the right order
   await expect(page.getByTestId("bank-alias")).toHaveText(settings.bankAlias);
   await expect(page.getByTestId("bank-cbu")).toHaveText(settings.bankCbu);
   await expect(page.getByText("Un cajero verificará tu pago antes de preparar el pedido")).toBeVisible();
-  await expect(page.getByTestId("fee-cash-note")).toHaveText("El envío se paga en efectivo al repartidor.");
+  // a highlighted notice the customer cannot miss: the envío is paid to the cadet, in cash or by transfer
+  await expect(page.getByTestId("fee-cash-note")).toHaveAttribute("role", "note");
+  await expect(page.getByTestId("fee-cash-note-title")).toHaveText("El envío se le paga al repartidor");
+  await expect(page.getByTestId("fee-cash-note-text")).toHaveText(
+    "Cuando llegue tu pedido, pagale el envío al repartidor, en efectivo o por transferencia. El precio depende de tu zona.",
+  );
   await page.getByTestId("bank-alias-copy").click();
   await expect(page.getByTestId("bank-alias-copy")).toHaveText("¡Copiado!");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(settings.bankAlias);

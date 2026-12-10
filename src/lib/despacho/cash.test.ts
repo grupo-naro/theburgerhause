@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatARS } from "@/domain/money";
 import { cashDue, cashToCollect, cashToStore, cashToStoreOf, feeCashLabel, needsCollection } from "./cash";
 
 const o = (paymentMethod: "cash" | "transfer", paymentStatus: "pending" | "paid", total: number, deliveryFee = 0) => ({
@@ -89,7 +90,7 @@ describe("needsCollection", () => {
 
 describe("feeCashLabel", () => {
   it("a transfer delivery order with an envío: the cadet collects it in cash", () => {
-    expect(feeCashLabel(o("transfer", "paid", 900_000, 50_000))).toBe("Envío en efectivo $ 500");
+    expect(feeCashLabel(o("transfer", "paid", 900_000, 50_000))).toBe(`Cobrar envío ${formatARS(50_000)}`);
   });
   it("nothing for cash orders (their total already says it), free envíos or takeaway", () => {
     expect(feeCashLabel(o("cash", "pending", 900_000, 50_000))).toBeNull();

@@ -450,7 +450,7 @@ test.describe("delivery por tarea — cajera", () => {
     const latest = (await printJobsOf(o.id)).filter((j) => j.type === "delivery").at(-1)!;
     const payload = JSON.stringify(latest.payload);
     expect(payload).toContain("TICKET ACTUALIZADO");
-    expect(payload).toContain("Cobrar envío en efectivo");
+    expect(payload).toContain("Cobrar envío:");
     await expect(input).toHaveValue("2000"); // after the refresh
 
     const ctx = await staffContext(browser, baseURL, "encargada");

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { CheckIcon } from "@/components/menu/icons";
+import { FeeNotice } from "@/components/tracking/fee-notice";
+import { FEE_TO_CADET_TITLE, feeToCadetText } from "@/lib/orders/fee-copy";
 import { fieldId, type CheckoutForm, type FieldErrors, type PaymentMethod } from "@/lib/checkout/form";
 import type { CheckoutInfo } from "@/lib/settings/checkout-info";
 import { CopyRow } from "./copy-row";
@@ -90,11 +92,11 @@ export function PaymentSection({ form, errors, info, onChange }: Props) {
             {copied === "alias" ? "Alias copiado" : copied === "cbu" ? "CBU copiado" : ""}
           </p>
           <p className="px-1 text-sm font-medium text-ink">Un cajero verificará tu pago antes de preparar el pedido.</p>
-          {form.fulfillment === "delivery" && (
-            <p data-testid="fee-cash-note" className="px-1 text-sm font-medium text-ink">
-              El envío se paga en efectivo al repartidor.
-            </p>
-          )}
+        </div>
+      )}
+      {form.paymentMethod === "transfer" && form.fulfillment === "delivery" && (
+        <div className="mt-3">
+          <FeeNotice note={{ title: FEE_TO_CADET_TITLE, text: feeToCadetText(null) }} testId="fee-cash-note" />
         </div>
       )}
     </CheckoutSection>
