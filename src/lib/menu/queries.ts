@@ -1,6 +1,8 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { getDb } from "@/db/client";
 import { getSettings, type Settings } from "@/lib/settings";
+import { getAbout } from "@/lib/settings/about";
+import type { About } from "@/lib/settings/about-defaults";
 import { SETTINGS_CACHE_TAG } from "@/lib/settings/cache";
 import { loadCheckoutInfo, type CheckoutInfo } from "@/lib/settings/checkout-info";
 import { MENU_CACHE_TAG } from "./cache";
@@ -48,4 +50,12 @@ export async function getPublicStoreInfo(): Promise<PublicStoreInfo> {
     closedMessage: s.closedMessage,
     instagram: s.instagram,
   };
+}
+
+/** The "Nosotros" section, cached with the settings tag (`invalidateAbout` refreshes it on save). */
+export async function getPublicAbout(): Promise<About> {
+  "use cache";
+  cacheTag(SETTINGS_CACHE_TAG);
+  cacheLife("hours");
+  return getAbout(getDb());
 }
