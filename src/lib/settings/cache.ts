@@ -15,3 +15,9 @@ export function invalidateSettings(): void {
   updateTag(SETTINGS_CACHE_TAG);
   revalidatePath("/admin/ajustes");
 }
+
+/** After saving the "Nosotros" section: the store reads it through the same settings tag. Server Actions only. */
+export function invalidateAbout(): void {
+  updateTag(SETTINGS_CACHE_TAG);
+  revalidatePath("/admin/nosotros");
+}
