@@ -1,6 +1,6 @@
 import { getPublicAbout } from "@/lib/menu/queries";
 import { isAboutVisible } from "@/lib/settings/about-defaults";
-import { AboutIconSvg } from "./about-icons";
+import { AboutCarousel } from "./about-carousel";
 
 /** "Nosotros": closes the menu, before the footer. Edited by the admin at /admin/nosotros (cached, settings tag). */
 export async function AboutSection() {
@@ -19,25 +19,7 @@ export async function AboutSection() {
           </p>
         )}
       </div>
-      {about.cards.length > 0 && (
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {about.cards.map((card, i) => (
-            <li
-              key={i}
-              data-testid="about-card"
-              className="flex flex-col items-center rounded-2xl border border-line bg-surface p-5 text-center shadow-sm"
-            >
-              <span className="flex size-14 items-center justify-center rounded-full bg-brand-600 text-white shadow-sm">
-                <AboutIconSvg icon={card.icon} className="size-7" />
-              </span>
-              <h3 className="mt-3 font-display text-lg font-extrabold text-ink break-words">{card.title}</h3>
-              {card.text.trim() && (
-                <p className="mt-1.5 whitespace-pre-line break-words text-sm leading-relaxed text-ink-muted">{card.text}</p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      {about.cards.length > 0 && <AboutCarousel cards={about.cards} />}
     </section>
   );
 }

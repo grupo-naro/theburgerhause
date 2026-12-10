@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { visibleCardTitles } from "./helpers/about";
 import { shot } from "./helpers/shots";
 import { authFile } from "./helpers/users";
 
@@ -55,6 +56,24 @@ test("the admin edits the title, adds, reorders and removes cards; the store fol
     "La casa",
     "Los héroes",
   ]);
+});
+
+test("with four cards a desktop shows three and the carousel slides to the fourth", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Agregar tarjeta" }).click();
+  await card(page, 4).getByLabel("Título de la tarjeta").fill("La casa");
+  await save(page);
+
+  await page.goto("/");
+  await expect(page.getByTestId("cart-button")).toHaveAttribute("data-ready", "true");
+  const about = page.getByTestId("about-section");
+  await about.scrollIntoViewIfNeeded();
+  await expect.poll(() => visibleCardTitles(page)).toEqual(["Las máquinas", "Los héroes", "Las admins"]);
+  await about.getByRole("button", { name: "Tarjeta siguiente" }).click();
+  await expect.poll(() => visibleCardTitles(page)).toEqual(["Los héroes", "Las admins", "La casa"]);
+  await about.screenshot({ path: "test-results/shots/store-about-4-desktop.png", animations: "disabled" });
+  await about.getByRole("button", { name: "Tarjeta siguiente" }).click(); // at the end: back to the start
+  await expect.poll(() => visibleCardTitles(page)).toEqual(["Las máquinas", "Los héroes", "Las admins"]);
 });
 
 test("a blank card title shows its error and keeps what was typed", async ({ page }) => {
